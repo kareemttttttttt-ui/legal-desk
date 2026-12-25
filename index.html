@@ -32,7 +32,7 @@ docs:P('📁','المستندات','قانونية,حسابية','رفع مست�
 money:P('💰','الحسابات','كشف الحساب,الأتعاب,المحصل,مصروفات حكومية,مصروفات إدارية,المتأخرات','عملية مالية','العميل والملف,نوع العملية,المبلغ,التاريخ:d,طريقة الدفع,رقم الإيصال,صورة الإيصال:f,ملاحظات:a','التصحيح بقيد جديد، والأصلي لا يُمسح. تصدير PDF وExcel'),
 reports:P('📊','التقارير','فني أسبوعي,فني شهري,مالي أسبوعي,مالي شهري,فترة مخصصة','إنشاء تقرير','العميل,من:d,إلى:d,المشكلات والمعوقات:a,الخطة القادمة:a','مسودة تلقائية ← مراجعة ← اعتماد ← طباعة'),
 search:P('🔎','البحث الشامل',0,0,'اسم أو هاتف أو رقم قضية أو توكيل أو إيصال,من:d,إلى:d,القسم'),
-ai:P('🤖','المساعد الذكي',0,0,'اسأل: إيه جلسات الأسبوع ده؟','غير مفعّل. لن تُرسل أي بيانات خارجياً بدون موافقة الإدارة'),
+ai:P('🤖','المساعد الذكي',0,0,'اسأل: إيه جلسات الأسبوع ده؟','يرد من بيانات البرنامج فقط، ولا يرسل أي شيء للخارج'),
 users:P('🔐','المستخدمون والصلاحيات','Super Admin,مدير,موظف / محامٍ','مستخدم جديد','الاسم,اسم المستخدم,الدور,المدير المباشر','لكل قسم: عرض، إضافة، تعديل، أرشفة، طباعة، تحميل، اعتماد'),
 log:P('🕘','سجل النشاط','الكل,العملاء,المالية,الأصول,الصلاحيات',0,0,'المستخدم، العملية، قبل وبعد، الوقت، الجهاز'),
 settings:P('⚙️','الإعدادات','أنواع الملفات,التنبيهات,النسخ الاحتياطي,سلة المحذوفات','إضافة نوع ملف','اسم النوع')};
@@ -287,6 +287,7 @@ const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 window.setOffice=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 function official(){
 const c=R('clients').find(r=>r.id==Q.c);if(!c)return;
+if(typeof allowed=='function'&&!allowed('reports','print'))return deny();
 const lines=Q.text.split('\n'),title=lines[0].split('—')[0].trim();
 const secs=[];lines.slice(2).forEach(l=>{l=l.trim();if(!l)return;if(l.endsWith(':')&&!l.startsWith('- '))secs.push([l.slice(0,-1),[]]);else{if(!secs.length)secs.push(['ملاحظات',[]]);secs.at(-1)[1].push(l.replace(/^- /,''))}});
 const table=(t,a)=>{if(a.length==1&&a[0]=='لا يوجد')return '<div>لا يوجد</div>';
@@ -307,6 +308,33 @@ window.official=official;
 addEventListener('afterprint',()=>document.body.classList.remove('pr'));
 const prev=draw;draw=function(){prev();if(hist.at(-1)!='reports'||!Q.text)return;const t=$('a').querySelector('textarea');if(!t)return;
 t.insertAdjacentHTML('afterend',`<label>اسم المكتب<input value="${esc(get('office'))}" oninput="setOffice('office',this.value)"></label><label>العنوان والتليفون<input value="${esc(get('officeInfo'))}" oninput="setOffice('officeInfo',this.value)"></label><button class="p" onclick="official()">📄 تقرير رسمي PDF</button>`)};
+})();
+</script>
+<script>
+/* المساعد: ردود من بيانات البرنامج فقط، لا يتصل بأي خدمة خارجية */
+(()=>{
+const norm=s=>String(s||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).trim();
+const can=k=>typeof allowed!='function'||allowed(k,'view');
+const list=(k,rows)=>!can(k)?'<div class="c">ليس لديك صلاحية على هذا القسم.</div>':rows.length?`<h3>${S[k].t} (${rows.length})</h3>`+rows.map(r=>card(k,r)).join(''):`<div class="c">${S[k].t}: لا يوجد</div>`;
+const between=(k,l,a,b)=>R(k).filter(r=>{const d=val(k,r,l);return d&&d>=a&&d<=b}).sort((x,y)=>val(k,x,l).localeCompare(val(k,y,l)));
+const open=r=>!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'));
+function answer(q){
+const t=norm(q);if(!t)return '';
+const n=t.includes('بكره')?1:0,end=t.includes('شهر')?30:t.includes('اسبوع')?7:n;
+if(t.includes('جلس'))return list('sessions',between('sessions','تاريخ الجلسة',day(n),day(end)));
+if(t.includes('متاخر'))return list('tasks',R('tasks').filter(r=>{const d=val('tasks',r,'تاريخ التسليم');return open(r)&&d&&d<day(0)}));
+if(t.includes('مهام')||t.includes('مهمه'))return list('tasks',/اليوم|النهارده|بكره|اسبوع|شهر/.test(t)?between('tasks','تاريخ التسليم',day(n),day(end)).filter(open):R('tasks').filter(open));
+if(t.includes('توكيل'))return list('poa',between('poa','الانتهاء','0000',day(30)).filter(r=>val('poa',r,'الحالة')!='ملغى'));
+if(/مستحق|فلوس|عليهم|مديون/.test(t)){if(!can('money'))return list('money',[]);const d=R('clients').map(c=>[c,balance(c.id).due]).filter(x=>x[1]>0);
+return d.length?d.map(([c,v])=>`<div class="c"><b>${esc(c.v[0])}</b><br>المتبقي عليه: ${v}</div>`).join(''):'<div class="c">لا توجد مستحقات.</div>'}
+const num=t.match(/ملف\D*(\d+)/);
+const cl=can('clients')?R('clients').filter(c=>num?R('files').some(f=>f.fno==num[1]&&val('files',f,'العميل')==c.id):norm(c.v[0]).split(' ').some(w=>w.length>2&&!['عميل','تجريبي'].includes(w)&&t.split(' ').includes(w))):[];
+if(cl.length)return cl.map(c=>`<h3>${esc(c.v[0])}</h3>`+(can('money')?`<div class="c">${balanceLines(balance(c.id),true).map(([l,v])=>l+': <b>'+v+'</b>').join('<br>')}</div>`:'')+list('sessions',R('sessions').filter(r=>val('sessions',r,'العميل')==c.id&&val('sessions',r,'تاريخ الجلسة')>=day(0)))+list('tasks',R('tasks').filter(r=>val('tasks',r,'العميل')==c.id&&open(r)))).join('');
+return '<div class="c">مفهمتش السؤال. جرّب واحد من الأزرار، أو اكتب اسم العميل أو «ملف 101».</div>'}
+let last='';
+window.ask=q=>{last=q;$('ans').innerHTML=answer(q);$('q').value=q};
+const prev=draw;draw=function(){prev();if(hist.at(-1)!='ai')return;const a=$('a');a.querySelectorAll(':scope>:not(header)').forEach(e=>e.remove());
+a.insertAdjacentHTML('beforeend',`<input id="q" placeholder="اكتب سؤالك أو اسم العميل" onkeydown="if(event.key=='Enter')ask(this.value)"><button class="p" onclick="ask($('q').value)">اسأل</button><div>${['جلسات اليوم','جلسات الأسبوع','مهام متأخرة','المستحقات','توكيلات قربت تنتهي'].map(x=>`<button onclick="ask('${x}')">${x}</button>`).join(' ')}</div><div id="ans"></div>`);if(last)ask(last)};
 })();
 </script>
 <script>navigator.serviceWorker?.register("sw.js")</script></body></html>
