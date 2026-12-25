@@ -2,7 +2,20 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1420;--card:#172235;--tx:#e8ebf2;--mu:#9aa4b8;--line:#2b3850;color-scheme:dark}}:root[data-theme=dark]{--bg:#0d1420;--card:#172235;--tx:#e8ebf2;--mu:#9aa4b8;--line:#2b3850;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px Tahoma,Arial,sans-serif}.w{max-width:480px;margin:auto;padding:0 12px 90px}header{background:var(--nav);color:#fff;border-bottom:3px solid var(--gold);padding:14px;margin:0 -12px 12px;display:flex;justify-content:space-between}
 .g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}button,input,select,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}button{cursor:pointer}.g button{font-size:13px;min-height:76px}.g i{display:block;font-style:normal;font-size:24px}input,select,textarea{width:100%;margin:4px 0 10px}.p{width:100%;background:var(--nav);color:#fff;border-color:var(--gold);margin:8px 0}.t{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}.t button{white-space:nowrap;border-radius:20px;padding:7px 14px}.t .on{background:var(--nav);color:#fff}.e{text-align:center;color:var(--mu);padding:30px}
-nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}nav button{flex:1;max-width:96px;border:0;font-size:12px}h3{margin:10px 0}</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14263f"><link rel="apple-touch-icon" href="icon.png"><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="firebase-config.js"></script></head><body><div class="w" id="a"></div><nav id="n"></nav>
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}nav button{flex:1;max-width:96px;border:0;font-size:12px}h3{margin:10px 0}
+@media screen and (min-width:900px){
+body{padding-right:210px}
+.w{max-width:1100px;padding:0 24px 32px}
+header{margin:0 -24px 16px;padding:16px 24px}
+nav{top:0;left:auto;width:210px;flex-direction:column;justify-content:flex-start;gap:4px;padding:16px 8px;border-top:0;border-left:1px solid var(--line)}
+nav button{flex:none;max-width:none;display:flex;align-items:center;gap:10px;font-size:15px;text-align:right}
+nav button br{display:none}
+.g{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.w label{display:inline-block;vertical-align:top;width:calc(50% - 10px);margin-left:8px}
+.w>.p,.w div>.p{display:block;width:auto;min-width:220px}
+body>div[style*="fixed"]>*{display:block;width:100%;max-width:420px;margin-left:auto;margin-right:auto}
+}
+</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14263f"><link rel="apple-touch-icon" href="icon.png"><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="firebase-config.js"></script></head><body><div class="w" id="a"></div><nav id="n"></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const P=(i,t,tabs,add,f,extra)=>({i,t,tabs:tabs&&tabs.split(','),add,f:f&&f.split(','),extra});
@@ -156,5 +169,40 @@ $('a').innerHTML=head('الإيصال',`asset(${id})`)+`<div class="c" style="ba
 +`<p>توقيع المستلم:</p>${x?.sig.startsWith('data:image/png')?`<img src="${esc(x.sig)}" alt="التوقيع" style="max-width:100%">`:'<p>ــــــــــــــــــــــــ</p>'}</div>`;scrollTo(0,0)}
 S.orig.f=S.orig.f.filter(f=>f!='توقيع المستلم');draw();
 </script>
+<script>if(new URLSearchParams(location.search).has('demo'))window.firebase=null</script>
 <script src="cloud.js"></script><script src="more.js"></script><script src="extra.js"></script>
+<script>
+/* وضع التجربة: بيانات وهمية في الذاكرة فقط، لا تتصل بـ Firebase */
+if(new URLSearchParams(location.search).has('demo'))(()=>{
+document.querySelector('body>div[style*="fixed"]')?.remove();
+window.ME={role:'admin',name:'مستخدم تجريبي',perms:[]};window.TRASH={};
+let n=0;const nid=()=>Date.now()*1000+(++n);
+window.cloudSync=()=>{for(const k in DB){for(const r of DB[k]){if(!r.id)r.id=nid();if(r.del){const t=TRASH[k]||(TRASH[k]=[]);if(!t.includes(r))t.push(r)}}}};
+window.saveTypes=l=>{window.TYPES=l;draw()};
+const add=(k,o,x)=>{const r={id:nid(),v:S[k].f.map(f=>String(o[f.split(':')[0]]??'')),...x};R(k).push(r);return r};
+const C=(name,i)=>String(add('clients',{'الاسم بالكامل':name,'رقم الهاتف':'0100000000'+i,'الرقم القومي':'00000000000000','العنوان':'عنوان تجريبي '+i}).id);
+const a=C('عميل تجريبي أحمد',1),b=C('عميلة تجريبية منى',2),c=C('شركة تجريبية',3);
+const L='أ. تجريبي',E1='موظف تجريبي';
+[[a,'قضية','نزاع إيجار',ST[0]],[b,'شهر عقاري','تسجيل شقة',ST[1]],[c,'تصالح','تصالح مخالفة بناء',ST[2]],[a,'عقد','عقد بيع',ST[4]]].forEach(([cl,t,title,st],i)=>add('files',{'العميل':cl,'نوع الملف':t,'عنوان الملف':title,'تاريخ الفتح':day(-60+i),'المسؤول':L,'الحالة':st}));
+add('cases',{'رقم القضية':'100','السنة':'2026','المحكمة':'محكمة تجريبية','الدائرة':'3','الموكل':a,'الخصوم':'خصم تجريبي','تاريخ الرفع':day(-40),'ميعاد قانوني':day(10),'مصدر الميعاد':'بيانات تجريبية','الحالة':'متداولة'});
+add('cases',{'رقم القضية':'200','السنة':'2026','المحكمة':'محكمة تجريبية','الموكل':b,'الحالة':'محجوزة للحكم'});
+const ses=(cl,no,d,h,law,dec)=>add('sessions',{'العميل':cl,'رقم القضية':no,'المحكمة والدائرة':'محكمة تجريبية - 3','تاريخ الجلسة':day(d),'التوقيت':h,'المحامي':law,'المطلوب قبل الجلسة':'تجهيز المذكرة','القرار':dec});
+ses(a,'100',0,'10:00',L,'');ses(b,'200',0,'10:00',L,'');ses(a,'100',3,'11:00','','');ses(b,'200',-5,'09:00',L,'');ses(a,'100',-20,'09:00',L,'تأجيل للمستندات');
+const task=(t,cl,d,st,x)=>add('tasks',{'المهمة':t,'العميل':cl,'الموظف':E1,'الأولوية':'عالية','تاريخ التسليم':day(d),'مكان العمل':'محكمة تجريبية','الحالة':st,...x});
+task('استخراج صورة رسمية',a,0,'جديدة');task('متابعة الشهر العقاري',b,-3,'قيد التنفيذ',{'سبب التأخير':'في انتظار ورقة'});task('تقديم طلب التصالح',c,5,'بانتظار');task('إعلان الخصم',a,-2,'مكتملة',{'ما تم':'تم الإعلان'});
+add('daily',{'اكتب ما قمت به اليوم':'راجعت ملف عميل تجريبي أحمد، المطلوب تصوير العقد'});
+add('visits',{'العميل أو الزائر':'عميلة تجريبية منى','العميل':b,'التاريخ':day(0),'السبب':'متابعة التسجيل','المطلوب بعدها':'تجهيز صورة البطاقة','المتابعة القادمة':day(4),'الحالة':'جديدة'});
+const poa=(no,cl,end,st)=>add('poa',{'رقم التوكيل':no,'السنة':'2026','النوع':'عام قضايا','الموكل':cl,'الوكيل':L,'الإصدار':day(-200),'الانتهاء':day(end),'الحالة':st});
+poa('11',a,300,'ساري');poa('22',b,15,'يحتاج مراجعة');
+const or=(cl,doc,st,m)=>add('orig',{'العميل':cl,'اسم المستند':doc,'عدد الأصول':'1','تاريخ الاستلام':day(-10),'من سلّمه':'العميل','من استلمه':E1,'الخزانة':'1','الحالة':st},{m});
+or(a,'عقد إيجار أصلي','داخل المكتب',[]);or(b,'عقد بيع ابتدائي','مع موظف',[{t:0,to:E1,by:L,why:'للشهر العقاري',ts:Date.now()-4*864e5,at:day(-4),sig:''}]);
+add('docs',{'اسم المستند':'صورة البطاقة','العميل':a,'المجلد':'هويات','تاريخ المستند':day(-8),'حالة الورقة':'موجود'});
+add('docs',{'اسم المستند':'شهادة من الجدول','العميل':b,'المجلد':'قضايا','تاريخ المستند':day(-2),'حالة الورقة':'ناقص'});
+const mon=(cl,t,v,d,due)=>add('money',{'العميل':cl,'نوع العملية':t,'المبلغ':v,'التاريخ':day(d),'طريقة الدفع':'نقدي','تاريخ الاستحقاق':due==null?'':day(due)});
+mon(a,'أتعاب متفق عليها',10000,-6,-1);mon(a,'محصل من العميل',4000,-5);mon(a,'مصروف حكومي',750,-3);mon(b,'أتعاب متفق عليها',5000,-4,20);mon(b,'محصل من العميل',5000,-2);mon(c,'مصروف إداري',300,-1,7);
+R('log').push({id:nid(),at:new Date().toLocaleString('ar-EG'),t:'تحميل بيانات تجريبية',after:[]});
+const prev=draw;draw=function(){prev();if(hist.at(-1)=='home')$('a').querySelector('header').insertAdjacentHTML('afterend','<div class="c">🧪 <b>وضع التجربة</b>: بيانات وهمية لا تُحفظ. <a href="'+location.pathname+'">خروج</a></div>')};
+hist=['home'];draw();
+})();
+</script>
 <script>navigator.serviceWorker?.register("sw.js")</script></body></html>
