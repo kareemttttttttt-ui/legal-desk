@@ -337,4 +337,59 @@ const prev=draw;draw=function(){prev();if(hist.at(-1)!='ai')return;const a=$('a'
 a.insertAdjacentHTML('beforeend',`<input id="q" placeholder="اكتب سؤالك أو اسم العميل" onkeydown="if(event.key=='Enter')ask(this.value)"><button class="p" onclick="ask($('q').value)">اسأل</button><div>${['جلسات اليوم','جلسات الأسبوع','مهام متأخرة','المستحقات','توكيلات قربت تنتهي'].map(x=>`<button onclick="ask('${x}')">${x}</button>`).join(' ')}</div><div id="ans"></div>`);if(last)ask(last)};
 })();
 </script>
+<script>
+/* إخفاء أقسام صفحة العميل: للأدمن فقط، ولا يمسح بيانات */
+(()=>{
+let hidden=[];try{hidden=JSON.parse(localStorage.getItem('hiddenSec')||'[]')}catch(e){}
+let editing=false;
+window.secEdit=()=>{editing=!editing;draw()};
+window.secToggle=k=>{hidden=hidden.includes(k)?hidden.filter(x=>x!=k):[...hidden,k];try{localStorage.setItem('hiddenSec',JSON.stringify(hidden))}catch(e){}draw()};
+const prev=draw;draw=function(){prev();if(hist.at(-1)!='file')return;const a=$('a'),g=a.querySelector('.g');if(!g)return;
+const keys=[...g.querySelectorAll('button')].map(b=>[b,(b.getAttribute('onclick')||'').match(/go\('(\w+)'\)/)?.[1]]).filter(x=>x[1]&&S[x[1]]);
+keys.forEach(([b,k])=>b.style.display=hidden.includes(k)?'none':'');
+if(hidden.includes('files'))a.querySelectorAll(`h3,button[onclick="go('files+')"],.c[onclick*="'files'"]`).forEach(e=>{if(e.tagName!='H3'||e.textContent.includes('ملفات العميل'))e.style.display='none'});
+if(window.ME?.role!='admin')return;
+g.insertAdjacentHTML('afterend',`<button onclick="secEdit()">⚙️ ${editing?'تم':'حذف أو إرجاع أقسام'}</button>`+(editing?keys.map(([,k])=>`<div class="c">${S[k].t} <button onclick="secToggle('${k}')">${hidden.includes(k)?'إرجاع':'حذف'}</button></div>`).join(''):''))};
+})();
+</script>
+<script>
+/* متابعة الشغل اليومي (فكرة برنامج اليوميات) فوق بيانات المهام */
+(()=>{
+const si=()=>S.tasks.f.findIndex(f=>f.split(':')[0]=='الحالة'),di=()=>S.tasks.f.findIndex(f=>f.split(':')[0]=='تاريخ التسليم');
+window.follow=(id,type)=>{const r=R('tasks').find(x=>x.id==id);if(!r)return;
+let note='';if(type!='تمت'&&type!='اترحلت'){note=(prompt(type=='ماتمتش'?'ليه ماتمتش؟':'اكتب الملاحظة')||'').trim();if(!note)return}
+if(type=='تمت')r.v[si()]='مكتملة';
+if(type=='اترحلت')r.v[di()]=day(1);
+(r.follow||(r.follow=[])).push({d:day(0),type,note,by:window.ME?.name||''});
+try{cloudSync()}catch(e){alert('تعذر الحفظ')}draw()};
+const title=r=>{const c=val('tasks',r,'العميل');return `<b>${esc(r.v[0])}</b><br><small>${esc([c&&name(c),r.fno&&'ملف '+r.fno,val('tasks',r,'مكان العمل'),val('tasks',r,'تاريخ التسليم')].filter(Boolean).join(' | '))}</small>`};
+const prev=draw;draw=function(){prev();if(hist.at(-1)!='daily')return;const a=$('a');
+const open=R('tasks').filter(r=>{const d=val('tasks',r,'تاريخ التسليم');return !['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'))&&(!d||d<=day(0))});
+const groups={};open.forEach(r=>(groups[val('tasks',r,'الموظف')||'بدون موظف']||=[]).push(r));
+const me=window.ME?.name;
+let h='<h3>📋 المطلوب النهارده</h3><button class="p" onclick="go(\'tasks+\')">+ توزيع مهمة</button>';
+h+=Object.keys(groups).sort((x,y)=>(y==me)-(x==me)).map(w=>`<h3>${w==me?'المطلوب منك':'المطلوب من '+esc(w)}</h3>`+groups[w].map((r,i)=>{const d=val('tasks',r,'تاريخ التسليم'),id=Number(r.id);return `<div class="c">${i+1}. ${title(r)}${d&&d<day(0)?' ⚠️ متأخرة':''}${(r.follow||[]).map(f=>`<br>${f.type=='ماتمتش'?'❌':f.type=='اترحلت'?'⏩':'📝'} ${esc(f.d+' '+f.type+(f.note?': '+f.note:''))}`).join('')}<br>${['تمت','ماتمتش','ملاحظة','اترحلت'].map(t=>`<button onclick="follow(${id},'${t}')">${{'تمت':'✅ تمت','ماتمتش':'❌ ماتمتش','ملاحظة':'📝 ملاحظة','اترحلت':'⏩ لبكرة'}[t]}</button>`).join(' ')}</div>`}).join('')).join('')||'<div class="c">مفيش مهام مطلوبة النهارده.</div>';
+const log=R('tasks').flatMap(r=>(r.follow||[]).map(f=>({...f,r}))).sort((x,y)=>y.d.localeCompare(x.d)).slice(0,30);
+let last='';h+='<h3>🗂️ أرشيف المتابعة</h3>'+(log.map(f=>{const head=f.d==last?'':`<h3>${f.d}</h3>`;last=f.d;return head+`<div class="c">${esc(f.by)}: ${esc(f.type+(f.note?' — '+f.note:''))}<br>${title(f.r)}</div>`}).join('')||'<div class="c">لسه مفيش.</div>');
+a.insertAdjacentHTML('beforeend',h)};
+})();
+</script>
+<script>
+/* خطة اليومية: كل سطر يتحول لمهمة، وتاني يوم تعلّم عليها */
+(()=>{
+let when=null;
+const norm=s=>String(s||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+window.planDay=v=>{when=v};
+window.addPlan=()=>{const lines=$('plan').value.split('\n').map(x=>x.trim()).filter(Boolean),d=$('pd').value;if(!lines.length||!d)return;
+for(const t of lines){const found=R('clients').filter(c=>norm(t).includes(norm(c.v[0])));
+const set={'المهمة':t,'العميل':found.length==1?String(found[0].id):'','الموظف':window.ME?.name||'','تاريخ التسليم':d,'الحالة':'جديدة'};
+R('tasks').push({v:S.tasks.f.map(f=>set[f.split(':')[0]]||'')})}
+try{cloudSync()}catch(e){alert('تعذر الحفظ');return}
+try{localStorage.removeItem('plan')}catch(e){}draw()};
+const prev=draw;draw=function(){prev();if(hist.at(-1)!='daily')return;
+let saved='';try{saved=localStorage.getItem('plan')||''}catch(e){}
+const later=R('tasks').filter(r=>val('tasks',r,'تاريخ التسليم')>day(0)&&val('tasks',r,'الموظف')==(window.ME?.name||'')&&!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'))).sort((a,b)=>val('tasks',a,'تاريخ التسليم').localeCompare(val('tasks',b,'تاريخ التسليم')));
+$('a').querySelector('header').insertAdjacentHTML('afterend',`<h3>✍️ خطتي</h3><textarea id="plan" rows="5" placeholder="كل سطر شغلانة، مثلاً:&#10;أروح المحكمة أصور الحكم&#10;أكلم العميل أحمد" oninput="try{localStorage.setItem('plan',this.value)}catch(e){}">${esc(saved)}</textarea><label>ليوم<input id="pd" type="date" value="${when||day(1)}" onchange="planDay(this.value)"></label><button class="p" onclick="addPlan()">حفظ الخطة</button>${later.length?`<div class="c"><b>مكتوب للأيام الجاية:</b>${later.map(r=>`<br>• ${esc(val('tasks',r,'تاريخ التسليم')+' — '+r.v[0])}`).join('')}</div>`:''}`)};
+})();
+</script>
 <script>navigator.serviceWorker?.register("sw.js")</script></body></html>
