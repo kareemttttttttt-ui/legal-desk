@@ -392,4 +392,40 @@ const later=R('tasks').filter(r=>val('tasks',r,'تاريخ التسليم')>day(
 $('a').querySelector('header').insertAdjacentHTML('afterend',`<h3>✍️ خطتي</h3><textarea id="plan" rows="5" placeholder="كل سطر شغلانة، مثلاً:&#10;أروح المحكمة أصور الحكم&#10;أكلم العميل أحمد" oninput="try{localStorage.setItem('plan',this.value)}catch(e){}">${esc(saved)}</textarea><label>ليوم<input id="pd" type="date" value="${when||day(1)}" onchange="planDay(this.value)"></label><button class="p" onclick="addPlan()">حفظ الخطة</button>${later.length?`<div class="c"><b>مكتوب للأيام الجاية:</b>${later.map(r=>`<br>• ${esc(val('tasks',r,'تاريخ التسليم')+' — '+r.v[0])}`).join('')}</div>`:''}`)};
 })();
 </script>
+<script>
+/* اليوميات: كتابة حرة ← ترتيب ← مراجعة ← حفظ، وأرشيف الزملاء */
+(()=>{
+const norm=s=>String(s||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+const F={client:'العميل',place:'المكان',file:'رقم الملف',done:'ما تم',need:'ما لم يتم / المطلوب',next:'المتابعة'};
+let draft=null,flt={m:'',who:'',q:''};
+const get=()=>{try{return localStorage.getItem('jr')||''}catch(e){return ''}};
+window.jrKeep=v=>{try{localStorage.setItem('jr',v)}catch(e){}};
+function parse(line){
+const n=norm(line),c=R('clients').find(c=>n.includes(norm(c.v[0])));
+const x={client:c?c.v[0]:(line.match(/(?:العميل|للعميل|الأستاذ|استاذ)\s+([^\s،,.]+(?:\s+(?!ملف|في|و)[^\s،,.]+)?)/)||[])[1]||'',
+place:(line.match(/((?:محكمة|نيابة|الشهر العقاري|شهر عقاري|قسم|مكتب|السجل|الضرائب|التأمينات|الحي|مجلس)(?:\s+[^\s،,.]+)?)/)||[])[1]||'',
+file:(n.match(/ملف\s*(?:رقم)?\s*(\d+)/)||[])[1]||'',done:'',need:'',next:''};
+line.split(/[،,؛]|\s(?=و(?:لسه|محتاج|مطلوب|ما ?تم|هروح|المتابعه|المتابعة))/).map(p=>p.trim()).filter(Boolean).forEach(p=>{const q=norm(p);
+const k=/ما ?تمش|متمش|لم يتم|محتاج|مطلوب|لسه|ناقص|اتاجل|(^|\s)لان|بسبب/.test(q)?'need':/(^|\s)و?(هروح|هعمل|المتابعه|متابعه|بكره|الجلسه الجايه|اتحدد)/.test(q)?'next':'done';x[k]+=(x[k]?'، ':'')+p});
+return x}
+window.jrParse=()=>{const t=$('jr').value.trim();if(!t)return;draft=t.split(/\n|\.(?!\d)/).map(s=>s.trim()).filter(Boolean).map(parse);draw()};
+window.jrEdit=(i,k,v)=>{draft[i][k]=v};
+window.jrSave=()=>{const text=get()||draft.map(x=>x.done).join('\n');
+R('daily').push({v:S.daily.f.map((f,i)=>i?'':text),by:window.ME?.name||'',d:day(0),entries:draft});
+try{cloudSync()}catch(e){alert('تعذر الحفظ');return}draft=null;jrKeep('');draw();alert('اتحفظت اليومية')};
+const all=()=>R('daily').filter(r=>r.entries).map(r=>({by:r.by,d:r.d,entries:r.entries}));
+const match=j=>(!flt.m||j.d.startsWith(flt.m))&&(!flt.who||j.by==flt.who);
+const rows=()=>all().filter(match).map(j=>({...j,entries:j.entries.filter(x=>!flt.q||norm([j.by,...Object.values(x)].join(' ')).includes(norm(flt.q)))})).filter(j=>j.entries.length).sort((a,b)=>b.d.localeCompare(a.d));
+function arch(){let last='';return rows().map(j=>{const h=j.d==last?'':`<h3>${new Date(j.d+'T12:00').toLocaleDateString('ar-EG',{weekday:'long'})} ${j.d}</h3>`;last=j.d;
+return h+`<div class="c"><b>${esc(j.by)}</b>${j.entries.map((x,i)=>`<br>${i+1}. ${Object.entries(F).filter(([k])=>x[k]).map(([k,l])=>l+': '+esc(x[k])).join(' | ')}`).join('')}</div>`}).join('')||'<div class="c">مفيش يوميات.</div>'}
+window.jrFlt=(k,v)=>{flt[k]=v;$('arch').innerHTML=arch()};
+window.jrExcel=()=>{if(typeof allowed=='function'&&!allowed('daily','download'))return deny();
+const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['التاريخ','الموظف',...Object.values(F)],...rows().flatMap(j=>j.entries.map(x=>[j.d,j.by,...Object.keys(F).map(k=>x[k]||'')]))]);wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'اليوميات');XLSX.writeFile(wb,'اليوميات-'+day(0)+'.xlsx')};
+const prev=draw;draw=function(){prev();if(hist.at(-1)!='daily')return;const a=$('a');
+a.querySelectorAll(`button[onclick="go('daily+')"],.c[onclick*="'daily'"],.e`).forEach(e=>e.remove());
+const who=[...new Set(all().map(j=>j.by))];
+a.querySelector('header').insertAdjacentHTML('afterend',`<h3>📝 يومية النهارده</h3><textarea id="jr" rows="6" placeholder="كل عميل في سطر، مثلاً:&#10;رحت محكمة الجيزة للعميل أحمد ملف 101، صورت الحكم، لسه الصيغة التنفيذية" oninput="jrKeep(this.value)">${esc(get())}</textarea><button class="p" onclick="jrParse()">رتّب اليومية</button>`+(draft?draft.map((x,i)=>`<div class="c"><b>${i+1}</b>${Object.entries(F).map(([k,l])=>`<label>${l}<input value="${esc(x[k])}" oninput="jrEdit(${i},'${k}',this.value)"></label>`).join('')}</div>`).join('')+'<button class="p" onclick="jrSave()">✅ اعتماد وحفظ</button>':''));
+a.insertAdjacentHTML('beforeend',`<h3>📚 أرشيف يوميات الزملاء</h3><label>الشهر<input type="month" value="${flt.m}" onchange="jrFlt('m',this.value)"></label><label>الزميل<select onchange="jrFlt('who',this.value)"><option value="">الكل</option>${who.map(w=>`<option ${w==flt.who?'selected':''}>${esc(w)}</option>`).join('')}</select></label><input placeholder="بحث بعميل أو مكان" value="${esc(flt.q)}" oninput="jrFlt('q',this.value)"><div id="arch">${arch()}</div><button onclick="jrExcel()">تصدير Excel</button>`)};
+})();
+</script>
 <script>navigator.serviceWorker?.register("sw.js")</script></body></html>
