@@ -74,14 +74,16 @@ go=function(k){if(!k.endsWith('+'))edit=0;if(!k.endsWith('+')&&k!='file'&&hist.a
 function openClient(id){client=id;go('file')}function openRec(k,id){edit=id;go(k+'+')}
 function fields(s){const k=Object.keys(S).find(x=>S[x]==s),r=R(k).find(x=>x.id==edit);return s.f.map((x,i)=>{const[l,y]=x.split(':'),v=r?r.v[i]:(isC(l)&&client?client:'');
 const sel=o=>`<select data-i="${i}">${o.map(([a,b])=>`<option value="${esc(a)}" ${a==v?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
-return `<label>${l}${isC(l)?sel([['','اختر العميل'],...R('clients').map(c=>[c.id,c.v[0]])]):l=='الحالة'?sel((s.tabs||[]).map(t=>[t,t])):l=='نوع الملف'?sel([...new Set(['',...fileTypes(),v])].map(t=>[t,t||'اختر النوع'])):l=='حالة الورقة'?sel(['موجود','ناقص'].map(t=>[t,t])):l=='نوع العملية'?sel(['أتعاب متفق عليها','محصل من العميل','مصروف حكومي','مصروف إداري'].map(t=>[t,t])):y=='a'?`<textarea data-i="${i}" rows="3">${esc(v)}</textarea>`:`<input data-i="${i}" type="${y=='d'?'date':y=='f'?'file':l=='المبلغ'?'number':'text'}" ${y=='f'?'':`value="${esc(v)}"`}>`}</label>`}).join('')}
+return `<label>${l}${isC(l)?sel([['','اختر العميل'],...R('clients').map(c=>[c.id,c.v[0]])]):l=='الحالة'?sel((s.tabs||[]).map(t=>[t,t])):l=='نوع الملف'?sel([...new Set(['',...fileTypes(),v])].map(t=>[t,t||'اختر النوع'])):l=='حالة الورقة'?sel(['موجود','ناقص'].map(t=>[t,t])):l=='نوع العملية'?sel(['رسوم أمانة','رسوم المكتب','رسوم تحمل على العميل (من الأمانة)','رسوم العميل مباشرة','أتعاب متفق عليها','محصل من العميل'].map(t=>[t,t])):l=='نوع المصروف'?sel(['','رسوم جهات حكومية','رسوم عامة','انتقالات','تصوير وطباعة','إكراميات','أخرى'].map(t=>[t,t||'اختر البند'])):y=='a'?`<textarea data-i="${i}" rows="3">${esc(v)}</textarea>`:`<input data-i="${i}" type="${y=='d'?'date':y=='f'?'file':l=='المبلغ'?'number':'text'}" ${y=='f'?'':`value="${esc(v)}"`}>`}</label>`}).join('')}
 function say(){const k=hist.at(-1).replace('+','');if(!LIVE.includes(k)){$('msg').textContent='هذا الجزء لم يُنفذ بعد.';return}
 const v=S[k].f.map((x,i)=>document.querySelector(`[data-i="${i}"]`)?.value.trim()||''),need=S[k].f.findIndex(isC);
 if(k=='visits'&&!v[0]&&v[need])v[0]=name(v[need]);
-if(!v[0]||(need>=0&&k!='visits'&&!v[need])){$('msg').textContent='أكمل العميل وأول خانة.';return}
+const office=k=='money'&&v[S.money.f.indexOf('نوع العملية')]=='رسوم المكتب';
+if(k=='money'){const j=S.money.f.indexOf('نوع المصروف');if(!office)v[j]='';else if(!v[j]){$('msg').textContent='اختر بند المصروف.';return}}
+if(!office&&(!v[0]||(need>=0&&k!='visits'&&!v[need]))){$('msg').textContent='أكمل العميل وأول خانة.';return}
 if(k=='money'&&!Number(v[S.money.f.indexOf('المبلغ')])){$('msg').textContent='اكتب المبلغ بالأرقام.';return}
 let r=R(k).find(x=>x.id==edit);const before=r?[...r.v]:null;if(r)r.v=v;else R(k).push(r={id:Date.now(),v});
-if(k=='money'&&pending){r.att=[pending];pending=null}
+if((k=='money'||k=='docs'&&!before)&&pending){r.att=[pending];pending=null}
 if(k=='tasks'&&!before&&!val(k,r,'الموظف')){const w=pickStaff(val(k,r,'مكان العمل'));if(w)r.v[S.tasks.f.indexOf('الموظف')]=w}
 R('log').push({at:new Date().toLocaleString('ar-EG'),t:(before?'تعديل في ':'إضافة إلى ')+S[k].t,before,after:v});
 if(k=='sessions'){const n=val(k,r,'الجلسة القادمة');if(n&&val(k,r,'القرار')){const same=x=>['العميل','رقم القضية','المحكمة والدائرة'].every(l=>val(k,x,l)==val(k,r,l))&&val(k,x,'تاريخ الجلسة')==n;
@@ -111,10 +113,9 @@ const open_=r=>!['مكتملة','ملغاة'].includes(val('tasks',r,'الحال
 function report(fin){const c=Q.c,inR=d=>d>=Q.from&&d<=Q.to,of=k=>R(k).filter(r=>val(k,r,'العميل')==c||val(k,r,'الموكل')==c);
 const sec=(t,a)=>`\n${t}:\n${a.length?a.map(x=>'- '+x).join('\n'):'- لا يوجد'}\n`;
 let out=`تقرير ${fin?'مالي':'فني'} — ${name(c)}\nالفترة من ${Q.from} إلى ${Q.to}\n`;
-if(fin){const m=of('money').filter(r=>inR(val('money',r,'التاريخ'))),all=of('money').filter(r=>val('money',r,'التاريخ')<=Q.to);
-const sum=t=>all.filter(r=>val('money',r,'نوع العملية')==t).reduce((a,r)=>a+Number(val('money',r,'المبلغ')),0);
+if(fin){const m=of('money').filter(r=>inR(val('money',r,'التاريخ'))&&val('money',r,'نوع العملية')!='رسوم المكتب');
 out+=sec('حركة الفترة',m.map(r=>[val('money',r,'التاريخ'),val('money',r,'نوع العملية'),val('money',r,'المبلغ')].join(' | ')));
-out+=sec('الإجمالي حتى نهاية الفترة',['الأتعاب المتفق عليها','المحصل من العميل','المصروفات الحكومية','المصروفات الإدارية'].map((t,i)=>t+': '+sum(['أتعاب متفق عليها','محصل من العميل','مصروف حكومي','مصروف إداري'][i])))}
+out+=sec('الإجمالي الحالي',balanceLines(balance(c),true).map(([l,v])=>l+': '+v))}
 else{const list=(k,dl,ls)=>of(k).filter(r=>inR(val(k,r,dl))).map(r=>[val(k,r,dl),...ls.map(l=>val(k,r,l))].filter(Boolean).join(' | '));
 const t=of('tasks');
 out+=sec('الجلسات ونتائجها',list('sessions','تاريخ الجلسة',['رقم القضية','القرار']))+sec('الزيارات',list('visits','التاريخ',['السبب','النتيجة']))+sec('المستندات المستلمة',list('docs','تاريخ المستند',['اسم المستند']))
@@ -172,6 +173,42 @@ S.orig.f=S.orig.f.filter(f=>f!='توقيع المستلم');draw();
 <script>if(new URLSearchParams(location.search).has('demo'))window.firebase=null</script>
 <script src="cloud.js"></script><script src="more.js"></script><script src="extra.js"></script>
 <script>
+/* رفع الملف من صفحة المستند الجديد مباشرة */
+(()=>{const prev=draw;draw=function(){prev();if(hist.at(-1)!='docs+'||edit)return;pending=null;const a=$('a');
+a.querySelectorAll('.c').forEach(c=>{if(c.textContent.startsWith('احفظ أولاً'))c.remove()});
+a.querySelector('button.p').insertAdjacentHTML('beforebegin','<label>الملف أو تصوير بالكاميرا<input type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" onchange="holdReceipt(this)"></label>')};})();
+</script>
+<script>
+/* خانات إضافية يضيفها الأدمن. الترتيب ثابت، فالخانة تُخفى ولا تُمسح */
+(()=>{let custom={},DOC=null;
+const SUF={t:'',a:':a',d:':d'},RESERVED=['العميل','الموكل','الحالة','نوع الملف','نوع العملية','حالة الورقة','المبلغ'];
+const labels=k=>S[k].f.map(x=>x.split(':')[0]);
+const apply=()=>{for(const k of LIVE)for(const c of custom[k]||[])if(!labels(k).includes(c.n))S[k].f.push(c.n+SUF[c.t])};
+const keep=()=>{const v=[...$('a').querySelectorAll('[data-i]')].map(e=>[e.dataset.i,e.value]);draw();v.forEach(([i,x])=>{const e=$('a').querySelector(`[data-i="${i}"]`);if(e&&e.type!='file')e.value=x})};
+const save=()=>{apply();keep();if(DOC)DOC.set({custom}).catch(()=>alert('لم يتم حفظ الخانة: تأكد من الإنترنت ومن قواعد Firestore'))};
+window.addField=k=>{const n=$('fn').value.replace(/[<>&"'`:\\]/g,'').trim();if(!n)return alert('اكتب اسم الخانة');
+if(RESERVED.includes(n)||labels(k).includes(n))return alert('الاسم ده مستخدم، اختار اسم تاني');
+(custom[k]||(custom[k]=[])).push({n,t:$('ft').value});save()};
+window.toggleField=(k,i)=>{custom[k][i].off=!custom[k][i].off;save()};
+const panel=k=>`<div class="c"><b>إضافة خانة في ${S[k].t}</b><input id="fn" placeholder="اسم الخانة، مثلا: الوظيفة"><select id="ft"><option value="t">كلام أو رقم</option><option value="d">تاريخ</option><option value="a">ملاحظة طويلة</option></select><button class="p" onclick="addField('${k}')">+ إضافة الخانة</button>${(custom[k]||[]).map((c,i)=>`<div>${esc(c.n)} <button onclick="toggleField('${k}',${i})">${c.off?'إظهار':'إخفاء'}</button></div>`).join('')}</div>`;
+const prev=draw;draw=function(){prev();const h=hist.at(-1),a=$('a'),k=h=='file'?'clients':h.replace('+','');
+if(!LIVE.includes(k)||(h!='file'&&!h.endsWith('+')))return;
+if(h=='file'){const c=R('clients').find(r=>r.id==client);if(!c)return;
+const extra=(custom.clients||[]).filter(f=>!f.off).map(f=>[f.n,c.v[labels('clients').indexOf(f.n)]]).filter(x=>x[1]);
+a.querySelector('.c').insertAdjacentHTML('beforeend',extra.map(([n,v])=>`<br>${esc(n)}: <b>${esc(v)}</b>`).join(''))}
+else for(const f of custom[k]||[])if(f.off){const e=a.querySelector(`[data-i="${labels(k).indexOf(f.n)}"]`);if(e)e.closest('label').style.display='none'}
+if(window.ME?.role=='admin')a.insertAdjacentHTML('beforeend',panel(k))};
+if(window.firebase&&firebase.apps?.length){let stop;firebase.auth().onAuthStateChanged(u=>{stop?.();stop=null;DOC=null;custom={};if(!u)return;
+DOC=firebase.firestore().collection('settings').doc('fields');
+stop=DOC.onSnapshot(s=>{custom=s.data()?.custom||{};apply();if(!hist.at(-1).endsWith('+'))draw()},()=>{})})}
+})();
+</script>
+<script>
+/* بند المصروف يظهر مع رسوم المكتب فقط */
+(()=>{const prev=draw;draw=function(){prev();if(hist.at(-1)!='money+')return;const q=l=>$('a').querySelector(`[data-i="${S.money.f.findIndex(f=>f.split(':')[0]==l)}"]`);
+const t=q('نوع العملية'),s=q('نوع المصروف');const show=()=>s.closest('label').style.display=t.value=='رسوم المكتب'?'':'none';t.addEventListener('change',show);show()};})();
+</script>
+<script>
 /* وضع التجربة: بيانات وهمية في الذاكرة فقط، لا تتصل بـ Firebase */
 if(new URLSearchParams(location.search).has('demo'))(()=>{
 document.querySelector('body>div[style*="fixed"]')?.remove();
@@ -196,10 +233,12 @@ const poa=(no,cl,end,st)=>add('poa',{'رقم التوكيل':no,'السنة':'20
 poa('11',a,300,'ساري');poa('22',b,15,'يحتاج مراجعة');
 const or=(cl,doc,st,m)=>add('orig',{'العميل':cl,'اسم المستند':doc,'عدد الأصول':'1','تاريخ الاستلام':day(-10),'من سلّمه':'العميل','من استلمه':E1,'الخزانة':'1','الحالة':st},{m});
 or(a,'عقد إيجار أصلي','داخل المكتب',[]);or(b,'عقد بيع ابتدائي','مع موظف',[{t:0,to:E1,by:L,why:'للشهر العقاري',ts:Date.now()-4*864e5,at:day(-4),sig:''}]);
-add('docs',{'اسم المستند':'صورة البطاقة','العميل':a,'المجلد':'هويات','تاريخ المستند':day(-8),'حالة الورقة':'موجود'});
-add('docs',{'اسم المستند':'شهادة من الجدول','العميل':b,'المجلد':'قضايا','تاريخ المستند':day(-2),'حالة الورقة':'ناقص'});
+add('docs',{'الحالة':'قانونية','اسم المستند':'صورة البطاقة','العميل':a,'المجلد':'هويات','تاريخ المستند':day(-8),'حالة الورقة':'موجود'});
+add('docs',{'الحالة':'قانونية','اسم المستند':'شهادة من الجدول','العميل':b,'المجلد':'قضايا','تاريخ المستند':day(-2),'حالة الورقة':'ناقص'});
 const mon=(cl,t,v,d,due)=>add('money',{'العميل':cl,'نوع العملية':t,'المبلغ':v,'التاريخ':day(d),'طريقة الدفع':'نقدي','تاريخ الاستحقاق':due==null?'':day(due)});
-mon(a,'أتعاب متفق عليها',10000,-6,-1);mon(a,'محصل من العميل',4000,-5);mon(a,'مصروف حكومي',750,-3);mon(b,'أتعاب متفق عليها',5000,-4,20);mon(b,'محصل من العميل',5000,-2);mon(c,'مصروف إداري',300,-1,7);
+mon(a,'أتعاب متفق عليها',10000,-6,-1);mon(a,'محصل من العميل',4000,-5);mon(a,'رسوم أمانة',3000,-6);mon(a,'رسوم تحمل على العميل (من الأمانة)',750,-3);
+mon(a,'رسوم العميل مباشرة',200,-2);mon(b,'رسوم أمانة',1000,-4);mon(b,'رسوم تحمل على العميل (من الأمانة)',1300,-2);
+for(const [t,v] of [['انتقالات',120],['تصوير وطباعة',60]])add('money',{'العميل':a,'نوع العملية':'رسوم المكتب','المبلغ':v,'التاريخ':day(-1),'طريقة الدفع':'نقدي','نوع المصروف':t});
 R('log').push({id:nid(),at:new Date().toLocaleString('ar-EG'),t:'تحميل بيانات تجريبية',after:[]});
 const prev=draw;draw=function(){prev();if(hist.at(-1)=='home')$('a').querySelector('header').insertAdjacentHTML('afterend','<div class="c">🧪 <b>وضع التجربة</b>: بيانات وهمية لا تُحفظ. <a href="'+location.pathname+'">خروج</a></div>')};
 hist=['home'];draw();

@@ -1,15 +1,19 @@
 // المستحقات والتنبيهات والطباعة
-S.money.f.push('تاريخ الاستحقاق:d');
+S.money.f.push('تاريخ الاستحقاق:d','نوع المصروف');
 S.docs.f.push('حالة الورقة');
 const ccode=id=>'C-'+Number(id).toString(36).toUpperCase();
 const stampDay=r=>{const d=new Date(r.id>1e14?r.id/1000:r.id);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const isLate=r=>{const d=val('tasks',r,'تاريخ التسليم');return !!d&&d<day(0)&&!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'))};
 function balance(cid){const rows=R('money').filter(r=>val('money',r,'العميل')==cid);
 const sum=t=>rows.filter(r=>val('money',r,'نوع العملية')==t).reduce((a,r)=>a+Math.round(Number(val('money',r,'المبلغ'))*100),0)/100;
-const b={fees:sum('أتعاب متفق عليها'),paid:sum('محصل من العميل'),gov:sum('مصروف حكومي'),adm:sum('مصروف إداري'),rows};
-b.due=Math.round((b.fees+b.gov+b.adm-b.paid)*100)/100;
+const b={fees:sum('أتعاب متفق عليها'),paid:sum('محصل من العميل'),gov:sum('مصروف حكومي'),adm:sum('مصروف إداري'),
+amana:sum('رسوم أمانة'),used:sum('رسوم تحمل على العميل (من الأمانة)'),direct:sum('رسوم العميل مباشرة'),office:sum('رسوم المكتب'),rows};
+b.trust=Math.round((b.amana-b.used)*100)/100;
+b.due=Math.round((b.fees+b.gov+b.adm-b.paid+Math.max(0,-b.trust))*100)/100;
 b.late=b.due>0&&rows.some(r=>{const d=val('money',r,'تاريخ الاستحقاق');return d&&d<day(0)});return b}
-const balanceLines=b=>[['الأتعاب المتفق عليها',b.fees],['مصروفات حكومية',b.gov],['مصروفات إدارية',b.adm],['المحصل من العميل',b.paid],[b.due<0?'رصيد للعميل':'المتبقي على العميل',Math.abs(b.due)]];
+const balanceLines=(b,forClient)=>[['رسوم الأمانة المدفوعة',b.amana],['المصروف من الأمانة',b.used],[b.trust<0?'عجز الأمانة':'المتبقي في الأمانة',Math.abs(b.trust)],
+['الأتعاب المتفق عليها',b.fees],['المحصل من العميل',b.paid],...(b.gov+b.adm?[['مصروفات سابقة على العميل',b.gov+b.adm]]:[]),['رسوم دفعها العميل مباشرة',b.direct],
+...(forClient?[]:[['رسوم المكتب',b.office]]),[b.due<0?'رصيد للعميل':'المتبقي على العميل',Math.abs(b.due)]];
 function sessionAlerts(def){const out=[];for(const r of R('sessions')){const d=val('sessions',r,'تاريخ الجلسة');if(!d)continue;
 const who=name(val('sessions',r,'العميل')),left=Math.round((Date.parse(d)-Date.parse(day(0)))/864e5);
 if(left<0){if(!val('sessions',r,'القرار'))out.push('❗ جلسة '+d+' فاتت من غير قرار — '+who);continue}
@@ -21,7 +25,7 @@ function printText(title,text){const p=document.createElement('div');p.id='print
 document.getElementById('print')?.remove();document.body.append(p);window.print()}
 document.head.insertAdjacentHTML('beforeend','<style>#print{display:none}#print pre{white-space:pre-wrap;font:14px Tahoma,Arial}@media print{body>*{display:none!important}#print{display:block!important;background:#fff;color:#000;padding:16px}}</style>');
 function printStatement(){const b=balance(client);printText('كشف حساب — '+name(client)+' ('+ccode(client)+')',
-[...b.rows].sort((x,y)=>val('money',x,'التاريخ').localeCompare(val('money',y,'التاريخ'))).map(r=>['التاريخ','نوع العملية','المبلغ','رقم الإيصال','ملاحظات'].map(l=>val('money',r,l)).filter(Boolean).join(' | ')).join('\n')+'\n\n'+balanceLines(b).map(([l,v])=>l+': '+v).join('\n'))}
+b.rows.filter(r=>val('money',r,'نوع العملية')!='رسوم المكتب').sort((x,y)=>val('money',x,'التاريخ').localeCompare(val('money',y,'التاريخ'))).map(r=>['التاريخ','نوع العملية','المبلغ','رقم الإيصال','ملاحظات'].map(l=>val('money',r,l)).filter(Boolean).join(' | ')).join('\n')+'\n\n'+balanceLines(b,true).map(([l,v])=>l+': '+v).join('\n'))}
 function printAgenda(){const rows=[...document.querySelectorAll('#a .c[onclick]')].map(c=>c.innerText.trim());printText('أجندة الجلسات',rows.join('\n\n')||'لا توجد جلسات')}
 (()=>{const prev=draw;draw=function(){prev();const k=hist.at(-1),a=$('a'),add=h=>a.insertAdjacentHTML('beforeend',h);
 const line=(t,f)=>`<div class="c" ${f?`onclick="${f}"`:''}>${esc(t)}</div>`;
