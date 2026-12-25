@@ -1,0 +1,160 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Legal Desk – إدارة مكتب المحاماة</title><style>:root{--bg:#f2f3f6;--card:#fff;--tx:#172033;--mu:#6b7280;--line:#dde0e6;--nav:#14263f;--gold:#b08d3c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1420;--card:#172235;--tx:#e8ebf2;--mu:#9aa4b8;--line:#2b3850;color-scheme:dark}}:root[data-theme=dark]{--bg:#0d1420;--card:#172235;--tx:#e8ebf2;--mu:#9aa4b8;--line:#2b3850;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px Tahoma,Arial,sans-serif}.w{max-width:480px;margin:auto;padding:0 12px 90px}header{background:var(--nav);color:#fff;border-bottom:3px solid var(--gold);padding:14px;margin:0 -12px 12px;display:flex;justify-content:space-between}
+.g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}button,input,select,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}button{cursor:pointer}.g button{font-size:13px;min-height:76px}.g i{display:block;font-style:normal;font-size:24px}input,select,textarea{width:100%;margin:4px 0 10px}.p{width:100%;background:var(--nav);color:#fff;border-color:var(--gold);margin:8px 0}.t{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}.t button{white-space:nowrap;border-radius:20px;padding:7px 14px}.t .on{background:var(--nav);color:#fff}.e{text-align:center;color:var(--mu);padding:30px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}nav button{flex:1;max-width:96px;border:0;font-size:12px}h3{margin:10px 0}</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14263f"><link rel="apple-touch-icon" href="icon.png"><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="firebase-config.js"></script></head><body><div class="w" id="a"></div><nav id="n"></nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const P=(i,t,tabs,add,f,extra)=>({i,t,tabs:tabs&&tabs.split(','),add,f:f&&f.split(','),extra});
+const S={
+clients:P('👥','العملاء','الكل,متداول,محفوظ','عميل جديد','الاسم بالكامل,رقم الهاتف,الرقم القومي,العنوان,نوع الملف,تاريخ فتح الملف:d,المسؤول,حالة الملف,ملاحظات:a'),
+cases:P('⚖️','القضايا','متداولة,محجوزة للحكم,منتهية','قضية جديدة','رقم القضية,السنة,المحكمة,الدائرة,الموكل,الخصوم,صفة الموكل,نوع القضية,موضوع الدعوى:a,المحامي المسؤول,تاريخ الرفع:d,ميعاد قانوني:d,مصدر الميعاد','الخط الزمني للقضية'),
+sessions:P('📅','أجندة الجلسات','يومي,أسبوعي,شهري,سابقة','جلسة جديدة','العميل,رقم القضية,المحكمة والدائرة,تاريخ الجلسة:d,التوقيت,المحامي,الموضوع,المطلوب قبل الجلسة:a,القرار:a,الجلسة القادمة:d,التنبيه قبلها بكام يوم (مثال 7،3،1)','تنبيهات: مستندات ناقصة، جلسة بلا محامٍ، تعارض المواعيد'),
+tasks:P('✅','المهام','جديدة,قيد التنفيذ,بانتظار,متأخرة,مكتملة,ملغاة','مهمة جديدة','المهمة,العميل,الموظف,الأولوية,تاريخ التسليم:d,مكان العمل,ما تم:a,سبب التأخير,مرفق:f','توزيع تلقائي حسب الاختصاص وضغط العمل، بمراجعة المدير'),
+daily:P('📝','يوميات العمل','اليوم,السابقة','يومية جديدة','اكتب ما قمت به اليوم:a','يستخرج البرنامج العميل والقضية والمهمة القادمة، وتراجعها قبل الحفظ'),
+visits:P('🚪','تسجيل الزيارات','جديدة,بانتظار المقابلة,تمت,تحتاج متابعة,مغلقة','زيارة جديدة','العميل أو الزائر,التاريخ:d,وقت الحضور,السبب,المطلوب مقابلته,المستقبِل,الملخص:a,النتيجة,المستندات المحضرة,المطلوب بعدها,المتابعة القادمة:d','يمكن تحويل الزيارة إلى مهمة'),
+poa:P('📜','التوكيلات','ساري,منتهي,ملغى,يحتاج مراجعة','توكيل جديد','رقم التوكيل,السنة,النوع,مكتب التوثيق,الموكل,الوكيل,الإصدار:d,الانتهاء:d,الصلاحيات:a,الملفات المرتبطة,مكان حفظ الأصل,صورة التوكيل:f'),
+orig:P('🗄️','أصول المستندات','داخل المكتب,مع موظف,جهة خارجية,أُرجع للعميل,يحتاج مراجعة','استلام أصل','العميل,اسم المستند,الوصف:a,عدد الأصول,تاريخ الاستلام:d,الوقت,من سلّمه,من استلمه,الخزانة,الرف أو الدرج,صورة:f,توقيع المستلم','لكل أصل: كود و QR وسجل حركة وإيصال استلام وتسليم'),
+docs:P('📁','المستندات','قانونية,حسابية','رفع مستند','اسم المستند,النوع,الرقم,تاريخ المستند:d,العميل والملف,المجلد,الملف أو تصوير بالكاميرا:f,ملاحظات:a','عرض وتحميل وطباعة، مع حفظ النسخ السابقة'),
+money:P('💰','الحسابات','كشف الحساب,الأتعاب,المحصل,مصروفات حكومية,مصروفات إدارية,المتأخرات','عملية مالية','العميل والملف,نوع العملية,المبلغ,التاريخ:d,طريقة الدفع,رقم الإيصال,صورة الإيصال:f,ملاحظات:a','التصحيح بقيد جديد، والأصلي لا يُمسح. تصدير PDF وExcel'),
+reports:P('📊','التقارير','فني أسبوعي,فني شهري,مالي أسبوعي,مالي شهري,فترة مخصصة','إنشاء تقرير','العميل,من:d,إلى:d,المشكلات والمعوقات:a,الخطة القادمة:a','مسودة تلقائية ← مراجعة ← اعتماد ← طباعة'),
+search:P('🔎','البحث الشامل',0,0,'اسم أو هاتف أو رقم قضية أو توكيل أو إيصال,من:d,إلى:d,القسم'),
+ai:P('🤖','المساعد الذكي',0,0,'اسأل: إيه جلسات الأسبوع ده؟','غير مفعّل. لن تُرسل أي بيانات خارجياً بدون موافقة الإدارة'),
+users:P('🔐','المستخدمون والصلاحيات','Super Admin,مدير,موظف / محامٍ','مستخدم جديد','الاسم,اسم المستخدم,الدور,المدير المباشر','لكل قسم: عرض، إضافة، تعديل، أرشفة، طباعة، تحميل، اعتماد'),
+log:P('🕘','سجل النشاط','الكل,العملاء,المالية,الأصول,الصلاحيات',0,0,'المستخدم، العملية، قبل وبعد، الوقت، الجهاز'),
+settings:P('⚙️','الإعدادات','أنواع الملفات,التنبيهات,النسخ الاحتياطي,سلة المحذوفات','إضافة نوع ملف','اسم النوع')};
+const $=x=>document.getElementById(x),B=(k,i,t)=>`<button onclick="go('${k}')"><i>${i}</i>${t}</button>`,G=k=>'<div class="g">'+k.split(' ').map(x=>B(x,S[x].i,S[x].t)).join('')+'</div>',E=t=>`<div class="c e">${t}</div>`;
+let hist=['home'],tab=0;
+function go(k){hist.push(k);tab=0;draw()}function back(){hist.pop();tab=0;draw()}function setTab(i){tab=i;draw()}
+function say(){$('msg').textContent='نسخة لعرض الشكل فقط: لم يتم حفظ أي بيانات.'}
+function draw(){const k=hist.at(-1),s=S[k.replace('+','')];let h='',t='⚖️ Legal Desk';
+if(k=='home'){h='<div class="g">'+['العملاء','القضايا','ملفات مفتوحة','ملفات مغلقة','جلسات اليوم','جلسات الأسبوع','مهام متأخرة','أصول خارج المكتب','توكيلات للمراجعة'].map((x,i)=>`<button onclick="go('${['clients','cases','files','files','sessions','sessions','tasks','orig','poa'][i]}')"><i>0</i>${x}</button>`).join('')+'</div>'+['المستحقات المالية','المواعيد القادمة','عملاء يحتاجون متابعة','مستندات ناقصة','آخر الأنشطة'].map(x=>`<h3>${x}</h3>`+E('لا يوجد')).join('')}
+else if(k=='more'){t='كل الأقسام';h=G(Object.keys(S).join(' '))}
+else if(k=='file'){t='صفحة العميل';h='<div class="c"><b>اسم العميل</b><br>كود العميل · الهاتف · المسؤول · حالة الملف</div>'+G('docs money reports poa orig sessions visits tasks log')+'<h3>ملفات العميل</h3>'+E('قضايا، تصالح، شهر عقاري وغيرها.<br>الجهة · رقم المعاملة · عنوان المخالفة')}
+else if(k.endsWith('+')){t=s.add||s.t;h=fields(s)+`<button class="p" onclick="say()">حفظ</button><div id="msg" role="status"></div>`}
+else{t=s.t;if(s.tabs)h='<div class="t">'+s.tabs.map((x,i)=>`<button class="${i==tab?'on':''}" onclick="setTab(${i})">${x}</button>`).join('')+'</div>';
+if(s.add)h+=`<button class="p" onclick="go('${k}+')">+ ${s.add}</button>`;
+if(k=='clients')h+=`<input placeholder="بحث عن عميل"><button class="p" onclick="go('file')">معاينة صفحة العميل</button>`;
+h+=!s.add&&s.f?fields(s)+`<button class="p" onclick="say()">${k=='ai'?'إرسال':'بحث'}</button><div id="msg" role="status"></div>`:E(`لا توجد بيانات${s.tabs?' في «'+s.tabs[tab]+'»':''}`);
+if(s.extra)h+=`<div class="c">ℹ️ ${s.extra}</div>`}
+$('a').innerHTML=`<header><b>${t}</b>${hist.length>1?'<button onclick="back()">رجوع</button>':''}</header>${h}`;scrollTo(0,0)}
+function fields(s){return s.f.map(x=>{const[l,y]=x.split(':');return `<label>${l}${y=='a'?'<textarea rows="3"></textarea>':`<input type="${y=='d'?'date':y=='f'?'file':'text'}">`}</label>`}).join('')}
+$('n').innerHTML=[['home','🏠','الرئيسية'],['clients','👥','العملاء'],['sessions','📅','الجلسات'],['tasks','✅','المهام'],['more','☰','المزيد']].map(x=>B(...x).replace('<i>','<span>').replace('</i>','</span><br>')).join('');draw();
+</script><script>
+const KEY='legaldesk-v1',ST=['متداول (فعلي)','بانتظار حلول الأجل','تحت الدراسة','موقوف','محفوظ'];
+let DB={};
+S.files=P('📂','الملفات',ST.join(),'ملف جديد','العميل,نوع الملف,عنوان الملف,تاريخ الفتح:d,المسؤول,الجهة أو الحي,رقم المعاملة أو التظلم,عنوان المخالفة,المتابعة:a,الحالة');
+S.clients=P('👥','العملاء',0,'عميل جديد','الاسم بالكامل,رقم الهاتف,الرقم القومي,العنوان,ملاحظات:a');
+S.money=P('💰','الحسابات',0,'عملية مالية','العميل,نوع العملية,المبلغ,التاريخ:d,طريقة الدفع,رقم الإيصال,ملاحظات:a',0);
+S.docs.f='اسم المستند,الحالة,الرقم,تاريخ المستند:d,العميل,المجلد,ملاحظات:a'.split(',');
+S.money.extra='سجل العملية لا يُعدّل؛ التصحيح بعملية جديدة بمبلغ سالب';
+for(const k of ['cases','tasks','visits','poa','orig'])S[k].f.push('الحالة');
+S.poa.f=S.poa.f.filter(x=>!x.endsWith(':f'));S.orig.f=S.orig.f.filter(x=>!x.endsWith(':f'));S.tasks.f=S.tasks.f.filter(x=>!x.endsWith(':f'));
+const LIVE='clients files cases sessions tasks daily visits poa orig docs money'.split(' ');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const R=k=>DB[k]||(DB[k]=[]),val=(k,r,l)=>r.v[S[k].f.findIndex(x=>x.split(':')[0]==l)]||'';
+const name=id=>{const c=R('clients').find(r=>r.id==id);return c?c.v[0]:id};
+const isC=l=>l=='العميل'||l=='الموكل';
+let edit=0,client=0,msg='';
+const base=draw,oldGo=go;
+go=function(k){if(!k.endsWith('+'))edit=0;if(!k.endsWith('+')&&k!='file'&&hist.at(-1)!='file')client=0;oldGo(k)};
+function openClient(id){client=id;go('file')}function openRec(k,id){edit=id;go(k+'+')}
+function fields(s){const k=Object.keys(S).find(x=>S[x]==s),r=R(k).find(x=>x.id==edit);return s.f.map((x,i)=>{const[l,y]=x.split(':'),v=r?r.v[i]:(isC(l)&&client?client:'');
+const sel=o=>`<select data-i="${i}">${o.map(([a,b])=>`<option value="${esc(a)}" ${a==v?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
+return `<label>${l}${isC(l)?sel([['','اختر العميل'],...R('clients').map(c=>[c.id,c.v[0]])]):l=='الحالة'?sel((s.tabs||[]).map(t=>[t,t])):l=='نوع الملف'?sel([...new Set(['',...fileTypes(),v])].map(t=>[t,t||'اختر النوع'])):l=='حالة الورقة'?sel(['موجود','ناقص'].map(t=>[t,t])):l=='نوع العملية'?sel(['أتعاب متفق عليها','محصل من العميل','مصروف حكومي','مصروف إداري'].map(t=>[t,t])):y=='a'?`<textarea data-i="${i}" rows="3">${esc(v)}</textarea>`:`<input data-i="${i}" type="${y=='d'?'date':y=='f'?'file':l=='المبلغ'?'number':'text'}" ${y=='f'?'':`value="${esc(v)}"`}>`}</label>`}).join('')}
+function say(){const k=hist.at(-1).replace('+','');if(!LIVE.includes(k)){$('msg').textContent='هذا الجزء لم يُنفذ بعد.';return}
+const v=S[k].f.map((x,i)=>document.querySelector(`[data-i="${i}"]`)?.value.trim()||''),need=S[k].f.findIndex(isC);
+if(k=='visits'&&!v[0]&&v[need])v[0]=name(v[need]);
+if(!v[0]||(need>=0&&k!='visits'&&!v[need])){$('msg').textContent='أكمل العميل وأول خانة.';return}
+if(k=='money'&&!Number(v[S.money.f.indexOf('المبلغ')])){$('msg').textContent='اكتب المبلغ بالأرقام.';return}
+let r=R(k).find(x=>x.id==edit);const before=r?[...r.v]:null;if(r)r.v=v;else R(k).push(r={id:Date.now(),v});
+if(k=='money'&&pending){r.att=[pending];pending=null}
+if(k=='tasks'&&!before&&!val(k,r,'الموظف')){const w=pickStaff(val(k,r,'مكان العمل'));if(w)r.v[S.tasks.f.indexOf('الموظف')]=w}
+R('log').push({at:new Date().toLocaleString('ar-EG'),t:(before?'تعديل في ':'إضافة إلى ')+S[k].t,before,after:v});
+if(k=='sessions'){const n=val(k,r,'الجلسة القادمة');if(n&&val(k,r,'القرار')){const same=x=>['العميل','رقم القضية','المحكمة والدائرة'].every(l=>val(k,x,l)==val(k,r,l))&&val(k,x,'تاريخ الجلسة')==n;
+if(!R(k).some(same))R(k).push({id:Date.now()+1,v:S[k].f.map((f,i)=>{const l=f.split(':')[0];return l=='تاريخ الجلسة'?n:['العميل','رقم القضية','المحكمة والدائرة','المحامي'].includes(l)?v[i]:''})})}}
+try{cloudSync();msg=''}catch(e){msg='تعذر الحفظ على هذا الجهاز؛ البيانات ستضيع عند الإغلاق.'}edit=0;back()}
+const day=n=>{const d=new Date(Date.now()+n*864e5);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+function card(k,r){const i=S[k].f.findIndex(isC),t=k=='money'?val(k,r,'نوع العملية')+' — '+val(k,r,'المبلغ'):i==0?name(r.v[0])+' — '+r.v[1]:r.v[0];
+let w='';if(k=='sessions'){const L=val(k,r,'المحامي'),d=val(k,r,'تاريخ الجلسة'),h=val(k,r,'التوقيت');if(!L)w='⚠️ بلا محامٍ';else if(R(k).some(x=>x!=r&&val(k,x,'المحامي')==L&&val(k,x,'تاريخ الجلسة')==d&&val(k,x,'التوقيت')==h))w='⚠️ تعارض مواعيد'}
+const det=r.v.map((v,j)=>j&&v?S[k].f[j].split(':')[0]+': '+(isC(S[k].f[j])?name(v):v):'').filter(Boolean).join(' · ');
+return `<div class="c" ${k=='money'?'':`onclick="${k=='clients'?`openClient(${r.id})`:`openRec('${k}',${r.id})`}"`}><b>${esc(t)}</b><br><small>${esc(det)}</small> ${w}</div>`}
+draw=function(){base();const k=hist.at(-1),a=$('a'),mine=(s,r)=>!client||S[s].f.some((f,i)=>isC(f)&&r.v[i]==client);
+if(k=='home'){const n=[R('clients').length,R('cases').length,R('files').filter(r=>val('files',r,'الحالة')!='محفوظ').length,R('files').filter(r=>val('files',r,'الحالة')=='محفوظ').length,R('sessions').filter(r=>val('sessions',r,'تاريخ الجلسة')==day(0)).length,R('sessions').filter(r=>{const d=val('sessions',r,'تاريخ الجلسة');return d>=day(0)&&d<=day(7)}).length,R('tasks').filter(r=>{const d=val('tasks',r,'تاريخ التسليم');return d&&d<day(0)&&!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'))}).length,R('orig').filter(r=>['مع موظف','جهة خارجية'].includes(val('orig',r,'الحالة'))).length,R('poa').filter(r=>val('poa',r,'الحالة')=='يحتاج مراجعة').length];a.querySelectorAll('.g i').forEach((e,i)=>e.textContent=n[i])}
+if(k=='file'){const c=R('clients').find(r=>r.id==client);if(c){a.querySelector('.c').innerHTML=`<b>${esc(c.v[0])}</b><br>${esc(c.v[1])} <button onclick="openRec('clients',${client})">تعديل</button>`;a.querySelector('.e').outerHTML=`<button class="p" onclick="go('files+')">+ ملف جديد</button>`+R('files').filter(r=>mine('files',r)).map(r=>card('files',r)).join('')}}
+if(k=='log')a.querySelector('.e').outerHTML=R('log').slice().reverse().map(l=>`<div class="c">${esc(l.at)} — ${esc(l.t)}<br><small>قبل: ${esc(l.before?.join(' | '))}<br>بعد: ${esc(l.after.join(' | '))}</small></div>`).join('');
+if(!LIVE.includes(k))return;const st=S[k].f.includes('الحالة');
+let rows=R(k).filter(r=>mine(k,r));if(st)rows=rows.filter(r=>k=='tasks'&&S[k].tabs[tab]=='متأخرة'?isLate(r)||val(k,r,'الحالة')=='متأخرة':val(k,r,'الحالة')==S[k].tabs[tab]);
+if(k=='daily')rows=rows.filter(r=>(stampDay(r)==day(0))==(tab==0));
+if(k=='sessions'){const end=day([0,7,30,0][tab]),dt=r=>val(k,r,'تاريخ الجلسة');rows=rows.filter(r=>tab==3?dt(r)<day(0):dt(r)>=day(0)&&dt(r)<=end).sort((a,b)=>(tab==3?-1:1)*dt(a).localeCompare(dt(b)))}
+let sum='';if(k=='money'){const by={};rows.forEach(r=>by[val(k,r,'نوع العملية')]=(by[val(k,r,'نوع العملية')]||0)+Number(val(k,r,'المبلغ')));sum=Object.entries(by).map(([x,y])=>`<div class="c">${esc(x)}: <b>${y}</b></div>`).join('')}
+const e=a.querySelector('.e');e.outerHTML=(msg?`<div class="c">⚠️ ${msg}</div>`:'')+sum+(rows.map(r=>card(k,r)).join('')||e.outerHTML);
+if(k=='clients'){a.querySelector('button.p+input+button')?.remove();const q=a.querySelector('input');q.oninput=()=>a.querySelectorAll('.c').forEach(c=>c.hidden=!c.textContent.includes(q.value))}};
+draw();
+</script><script>
+S.reports=P('📊','التقارير','فني,مالي');S.search=P('🔎','البحث الشامل');S.route=P('🗺️','خط السير اليومي');
+let Q={c:'',from:day(-7),to:day(0),text:'',sq:'',who:'',d:day(0)};
+const open_=r=>!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'));
+function report(fin){const c=Q.c,inR=d=>d>=Q.from&&d<=Q.to,of=k=>R(k).filter(r=>val(k,r,'العميل')==c||val(k,r,'الموكل')==c);
+const sec=(t,a)=>`\n${t}:\n${a.length?a.map(x=>'- '+x).join('\n'):'- لا يوجد'}\n`;
+let out=`تقرير ${fin?'مالي':'فني'} — ${name(c)}\nالفترة من ${Q.from} إلى ${Q.to}\n`;
+if(fin){const m=of('money').filter(r=>inR(val('money',r,'التاريخ'))),all=of('money').filter(r=>val('money',r,'التاريخ')<=Q.to);
+const sum=t=>all.filter(r=>val('money',r,'نوع العملية')==t).reduce((a,r)=>a+Number(val('money',r,'المبلغ')),0);
+out+=sec('حركة الفترة',m.map(r=>[val('money',r,'التاريخ'),val('money',r,'نوع العملية'),val('money',r,'المبلغ')].join(' | ')));
+out+=sec('الإجمالي حتى نهاية الفترة',['الأتعاب المتفق عليها','المحصل من العميل','المصروفات الحكومية','المصروفات الإدارية'].map((t,i)=>t+': '+sum(['أتعاب متفق عليها','محصل من العميل','مصروف حكومي','مصروف إداري'][i])))}
+else{const list=(k,dl,ls)=>of(k).filter(r=>inR(val(k,r,dl))).map(r=>[val(k,r,dl),...ls.map(l=>val(k,r,l))].filter(Boolean).join(' | '));
+const t=of('tasks');
+out+=sec('الجلسات ونتائجها',list('sessions','تاريخ الجلسة',['رقم القضية','القرار']))+sec('الزيارات',list('visits','التاريخ',['السبب','النتيجة']))+sec('المستندات المستلمة',list('docs','تاريخ المستند',['اسم المستند']))
++sec('الأعمال المنجزة',t.filter(r=>val('tasks',r,'الحالة')=='مكتملة'&&inR(val('tasks',r,'تاريخ التسليم'))).map(r=>r.v[0]+' | '+val('tasks',r,'ما تم')))
++sec('الأعمال الجارية والمطلوبة',t.filter(open_).map(r=>r.v[0]+' | '+val('tasks',r,'الموظف')))
++sec('المشكلات والمعوقات',t.filter(r=>val('tasks',r,'سبب التأخير')).map(r=>val('tasks',r,'سبب التأخير')))+sec('المستندات الناقصة',of('docs').filter(r=>val('docs',r,'حالة الورقة')=='ناقص').map(r=>r.v[0]))+sec('الخطة القادمة',[...of('sessions').filter(r=>val('sessions',r,'تاريخ الجلسة')>Q.to).map(r=>'جلسة '+val('sessions',r,'تاريخ الجلسة')+' '+val('sessions',r,'المطلوب قبل الجلسة')),...t.filter(r=>open_(r)&&val('tasks',r,'تاريخ التسليم')>Q.to).map(r=>r.v[0]+' | '+val('tasks',r,'تاريخ التسليم'))])}
+return out}
+function makeReport(){if(!Q.c){$('msg').textContent='اختر العميل.';return}Q.text=report(tab==1);draw()}
+function approve(){R('approved').push({at:new Date().toLocaleString('ar-EG'),text:Q.text});R('log').push({at:new Date().toLocaleString('ar-EG'),t:'اعتماد تقرير',after:[name(Q.c)]});
+try{cloudSync()}catch(e){}$('msg').textContent='تم الاعتماد وحفظ نسخة.'}
+function hits(){const q=Q.sq.trim();return !q?'':LIVE.flatMap(k=>R(k).map(r=>[k,r])).filter(([k,r])=>r.v.map((v,i)=>isC(S[k].f[i]||'')?name(v):v).join(' ').includes(q)).map(([k,r])=>`<small>${S[k].t}</small>${card(k,r)}`).join('')||'<div class="c">لا توجد نتائج</div>'}
+const prev=draw;
+draw=function(){prev();const k=hist.at(-1),a=$('a');if(!['reports','search','route'].includes(k))return;
+a.querySelector('.e')?.remove();const box=document.createElement('div');a.append(box);
+if(k=='reports'){box.innerHTML=`<label>العميل<select onchange="Q.c=this.value;Q.text=''"><option value="">اختر</option>${R('clients').map(c=>`<option value="${c.id}" ${c.id==Q.c?'selected':''}>${esc(c.v[0])}</option>`).join('')}</select></label>
+<button onclick="Q.from=day(-7);Q.to=day(0);draw()">آخر أسبوع</button> <button onclick="Q.from=day(-30);Q.to=day(0);draw()">آخر شهر</button>
+<label>من<input type="date" value="${Q.from}" onchange="Q.from=this.value"></label><label>إلى<input type="date" value="${Q.to}" onchange="Q.to=this.value"></label>
+<button class="p" onclick="makeReport()">إنشاء المسودة</button>${Q.text?`<textarea rows="18" oninput="Q.text=this.value">${esc(Q.text)}</textarea><button class="p" onclick="approve()">اعتماد</button>`:''}<div id="msg" role="status"></div>`}
+if(k=='search'){box.innerHTML=`<input placeholder="اسم، هاتف، رقم قضية أو توكيل أو إيصال…" value="${esc(Q.sq)}"><div>${hits()}</div>`;const i=box.querySelector('input');i.oninput=()=>{Q.sq=i.value;box.querySelector('div').innerHTML=hits()}}
+if(k=='route'){const rows=R('tasks').filter(r=>{const d=val('tasks',r,'تاريخ التسليم');return open_(r)&&d&&d<=Q.d&&(!Q.who||val('tasks',r,'الموظف')==Q.who)});
+const who=[...new Set(R('tasks').map(r=>val('tasks',r,'الموظف')).filter(Boolean))],places={};rows.forEach(r=>(places[val('tasks',r,'مكان العمل')||'بدون مكان']||=[]).push(r));
+box.innerHTML=`<label>اليوم<input type="date" value="${Q.d}" onchange="Q.d=this.value;draw()"></label><label>الموظف<select onchange="Q.who=this.value;draw()"><option value="">الكل</option>${who.map(w=>`<option ${w==Q.who?'selected':''}>${esc(w)}</option>`).join('')}</select></label>`+(Object.entries(places).map(([p,rs])=>`<h3>📍 ${esc(p)} (${rs.length})</h3>`+rs.map(r=>(val('tasks',r,'تاريخ التسليم')<Q.d?'<small>⏩ مُرحّل</small>':'')+card('tasks',r)).join('')).join('')||'<div class="c e">لا توجد مشاوير. تظهر هنا المهام المفتوحة حسب تاريخ التسليم.</div>')}};
+</script><script>
+const MV=[['نقل لموظف','مع موظف'],['تسليم لجهة خارجية','جهة خارجية'],['إرجاع للعميل','أُرجع للعميل'],['إرجاع للخزانة','داخل المكتب'],['يحتاج مراجعة','يحتاج مراجعة']];
+S.orig.extra='بيانات الاستلام لا تُعدّل بعد الحفظ؛ أي تغيير يُسجل كحركة';
+const store=()=>{try{cloudSync();return true}catch(e){alertBox('تعذر الحفظ على هذا الجهاز.');return false}};
+const alertBox=t=>{const m=$('msg');if(m)m.textContent=t};
+const acode=r=>'AS-'+r.id.toString(36).toUpperCase();
+const prevOpen=openRec;openRec=(k,id)=>k=='orig'?asset(id):prevOpen(k,id);
+const head=(t,f)=>`<header><b>${t}</b><button onclick="${f}">رجوع</button></header>`;
+function asset(id){const r=R('orig').find(x=>x.id==id),m=r.m||[],st=val('orig',r,'الحالة'),last=m.at(-1);
+const days=last?Math.floor((Date.now()-last.ts)/864e5):0;
+$('a').innerHTML=head('أصل '+acode(r),'draw()')+`<div class="c">${S.orig.f.map((f,i)=>r.v[i]?`${f.split(':')[0]}: <b>${esc(isC(f)?name(r.v[i]):r.v[i])}</b><br>`:'').join('')}${['مع موظف','جهة خارجية'].includes(st)?`⚠️ خارج مكان الحفظ منذ ${days} يوم`:''}</div>
+<div class="c"><div id="qr" style="background:#fff;padding:10px;width:max-content;margin:auto"></div><small>الرمز يحمل كود الأصل</small></div>
+<button class="p" onclick="receipt(${id},-1)">إيصال الاستلام</button><h3>حركة جديدة</h3>
+<label>نوع الحركة<select id="mt">${MV.map((x,i)=>`<option value="${i}">${x[0]}</option>`).join('')}</select></label><label>إلى (الموظف أو الجهة أو المستلم)<input id="mto"></label><label>من قام بالنقل<input id="mby"></label><label>السبب<input id="mwhy"></label>
+<label>توقيع المستلم<canvas id="sig" width="300" height="120" style="width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none"></canvas></label><button onclick="pad()">مسح التوقيع</button><button class="p" onclick="move(${id})">تسجيل الحركة</button><div id="msg" role="status"></div>
+<h3>سجل الحركة</h3>${m.map((x,i)=>`<div class="c" onclick="receipt(${id},${i})"><b>${MV[x.t][0]}</b> ← ${esc(x.to)}<br><small>${esc(x.at)} · ${esc(x.by)} · ${esc(x.why)} — اضغط للإيصال</small></div>`).reverse().join('')||'<div class="c e">لا توجد حركات</div>'}`;
+if(window.QRCode)new QRCode($('qr'),{text:acode(r),width:130,height:130});else $('qr').textContent=acode(r);pad();scrollTo(0,0)}
+let signed=false;
+function pad(){const c=$('sig'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);signed=false;x.lineWidth=2;let down=false;
+const pt=e=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height]};
+c.onpointerdown=e=>{down=true;x.beginPath();x.moveTo(...pt(e))};c.onpointermove=e=>{if(down){x.lineTo(...pt(e));x.stroke();signed=true}};c.onpointerup=c.onpointerleave=()=>down=false}
+function move(id){const r=R('orig').find(x=>x.id==id),t=+$('mt').value,to=$('mto').value.trim(),by=$('mby').value.trim();
+if(!to||!by)return alertBox('اكتب المستلم ومن قام بالنقل.');
+(r.m||(r.m=[])).push({t,to,by,why:$('mwhy').value.trim(),ts:Date.now(),at:new Date().toLocaleString('ar-EG'),sig:signed?$('sig').toDataURL():''});
+r.v[S.orig.f.indexOf('الحالة')]=MV[t][1];R('log').push({at:new Date().toLocaleString('ar-EG'),t:'حركة أصل',after:[acode(r),MV[t][0],to]});if(store())asset(id)}
+function receipt(id,i){const r=R('orig').find(x=>x.id==id),x=i<0?null:r.m[i];
+const row=(l,v)=>`<p>${l}: <b>${esc(v)}</b></p>`;
+$('a').innerHTML=head('الإيصال',`asset(${id})`)+`<div class="c" style="background:#fff;color:#000"><h3>${x?'إيصال '+MV[x.t][0]:'إيصال استلام أصول'}</h3>${row('كود الأصل',acode(r))}${row('العميل',name(val('orig',r,'العميل')))}${row('المستند',val('orig',r,'اسم المستند'))}${row('عدد الأصول',val('orig',r,'عدد الأصول'))}`
++(x?row('المستلم',x.to)+row('سلّمه',x.by)+row('السبب',x.why)+row('التاريخ',x.at):row('سلّمه',val('orig',r,'من سلّمه'))+row('استلمه',val('orig',r,'من استلمه'))+row('التاريخ',val('orig',r,'تاريخ الاستلام')+' '+val('orig',r,'الوقت')))
++`<p>توقيع المستلم:</p>${x?.sig.startsWith('data:image/png')?`<img src="${esc(x.sig)}" alt="التوقيع" style="max-width:100%">`:'<p>ــــــــــــــــــــــــ</p>'}</div>`;scrollTo(0,0)}
+S.orig.f=S.orig.f.filter(f=>f!='توقيع المستلم');draw();
+</script>
+<script src="cloud.js"></script><script src="more.js"></script><script src="extra.js"></script>
+<script>navigator.serviceWorker?.register("sw.js")</script></body></html>
