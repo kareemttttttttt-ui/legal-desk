@@ -475,3 +475,62 @@ function wire(i){
 const scan=()=>document.querySelectorAll('label input:not([data-money])').forEach(wire);
 new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();
 })();
+
+/* حفظ العملاء: العميل اللي خلص بيتحوّل للحفظ، وكل حاجته بتختفي من القوايم الشغالة (مفيش حاجة بتتمسح) */
+(()=>{
+const PAGES=['home','clients','files','cases','sessions','tasks','daily','visits','poa','orig','docs','route'];
+let box,q='';
+const gone=()=>new Set(R('clients').filter(c=>c.arch).map(c=>c.id));
+const cidOf=(k,r)=>{
+  if(k=='clients')return r.id;
+  const i=S[k].f.findIndex(f=>isC(f.split(':')[0]));
+  let id=i<0?0:+r.v[i]||0;
+  if(!id&&r.fno){const f=R('files').find(f=>f.fno==r.fno);if(f)id=+val('files',f,'العميل')||0}
+  return id;
+};
+function show(){
+  const all=R('clients').filter(c=>c.arch&&c.v[0].includes(q));
+  box.innerHTML=`<button id="ar_x">✕ رجوع</button><h3>🗄️ حفظ العملاء (${all.length})</h3><input id="ar_q" placeholder="ابحث بالاسم ثم Enter" value="${esc(q)}">`+
+  (all.map(c=>{const due=window.ME?.role=='admin'?balance(c.id).due:0;
+    return `<div class="c"><b>${esc(c.v[0])}</b><br><small>اتحفظ: ${esc(c.arch)}</small>${due>0?'<br>⚠️ لسه عليه '+fm(due)+' ج':''}${XF.html(c.archx)}<br><button data-o="${c.id}">فتح</button></div>`}).join('')||'<div class="c">مفيش عملاء في الحفظ.</div>');
+  box.querySelector('#ar_x').onclick=()=>box.remove();
+  box.querySelector('#ar_q').onchange=e=>{q=e.target.value.trim();show()};
+  box.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{box.remove();openClient(+b.dataset.o)});
+}
+function open(){box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:50;overflow:auto;padding:16px';document.body.append(box);q='';show()}
+function clientButton(){
+  const c=R('clients').find(c=>c.id==client);if(!c||window.ME?.role!='admin')return;
+  const card=document.createElement('div');card.className='c';
+  const b=document.createElement('button');b.className='p';card.append(b);
+  if(c.arch){
+    card.insertAdjacentHTML('afterbegin','<b>🗄️ العميل ده في الحفظ</b>'+XF.html(c.archx));
+    b.textContent='↩️ رجّعه من الحفظ';
+    b.onclick=()=>{if(!confirm('ترجّع '+c.v[0]+' للعملاء الشغالين؟'))return;delete c.arch;cloudSync();draw()};
+  }else{
+    b.textContent='🗄️ خلصنا، حوّله للحفظ';
+    b.onclick=()=>{
+      const due=balance(c.id).due;
+      if(!confirm((due>0?'⚠️ لسه عليه '+fm(due)+' ج.\n':'')+'تحوّل '+c.v[0]+' وكل حاجته للحفظ؟'))return;
+      c.arch=day(0);c.archx=XF.take('archive');cloudSync();client=0;back();
+    };
+  }
+  $('a').querySelector('header').after(card);
+  if(!c.arch)XF.mount('archive',b);
+}
+const prev=draw;
+draw=function(){
+  const k=hist.at(-1),ids=gone(),keep={};
+  /* وقت رسم القوايم العامة بس بنخبي المحفوظين، وبعدها بنرجّع البيانات زي ما هي */
+  if(ids.size&&!client&&PAGES.includes(k))for(const s of LIVE)if(s!='money'){keep[s]=R(s);DB[s]=keep[s].filter(r=>!ids.has(cidOf(s,r)))}
+  if(ids.size&&!client&&k=='home'){keep.money=R('money');DB.money=keep.money.filter(r=>!ids.has(cidOf('money',r)))}
+  try{prev()}finally{Object.assign(DB,keep)}
+  if(k=='file')clientButton();
+  /* في الإضافة الجديدة: المحفوظين مايظهروش في اختيار العميل */
+  if(k.endsWith('+')&&!edit){const i=S[k.slice(0,-1)]?.f.findIndex(f=>isC(f.split(':')[0]));
+    $('a').querySelectorAll(`select[data-i="${i}"] option`).forEach(o=>{if(ids.has(+o.value)&&+o.value!=client)o.remove()})}
+  if(['home','clients'].includes(k)&&window.ME){const b=document.createElement('button');b.className='p';b.textContent='🗄️ حفظ العملاء';b.onclick=open;$('a').prepend(b)}
+};
+/* كشف الحسابات العام: بنود المحفوظين مابتظهرش، والإجماليات زي ما هي */
+const oldCard=card;
+card=function(k,r){return k=='money'&&hist.at(-1)=='money'&&!client&&gone().has(cidOf(k,r))?'':oldCard(k,r)};
+})();

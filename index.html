@@ -294,7 +294,7 @@ if(t.includes('متاخر'))return list('tasks',R('tasks').filter(r=>{const d=va
 if(t.includes('مهام')||t.includes('مهمه'))return list('tasks',/اليوم|النهارده|بكره|اسبوع|شهر/.test(t)?between('tasks','تاريخ التسليم',day(n),day(end)).filter(open):R('tasks').filter(open));
 if(t.includes('توكيل'))return list('poa',between('poa','الانتهاء','0000',day(30)).filter(r=>val('poa',r,'الحالة')!='ملغى'));
 if(/مستحق|فلوس|عليهم|مديون/.test(t)){if(!can('money'))return list('money',[]);const d=R('clients').map(c=>[c,balance(c.id).due]).filter(x=>x[1]>0);
-return d.length?d.map(([c,v])=>`<div class="c"><b>${esc(c.v[0])}</b><br>المتبقي عليه: ${v}</div>`).join(''):'<div class="c">لا توجد مستحقات.</div>'}
+return d.length?d.map(([c,v])=>`<div class="c"><b>${esc(c.v[0])}</b><br>المتبقي عليه: ${fm(v)}</div>`).join(''):'<div class="c">لا توجد مستحقات.</div>'}
 const num=t.match(/ملف\D*(\d+)/);
 const cl=can('clients')?R('clients').filter(c=>num?R('files').some(f=>f.fno==num[1]&&val('files',f,'العميل')==c.id):norm(c.v[0]).split(' ').some(w=>w.length>2&&!['عميل','تجريبي'].includes(w)&&t.split(' ').includes(w))):[];
 if(cl.length)return cl.map(c=>`<h3>${esc(c.v[0])}</h3>`+(can('money')?`<div class="c">${balanceLines(balance(c.id),true).map(([l,v])=>l+': <b>'+v+'</b>').join('<br>')}</div>`:'')+list('sessions',R('sessions').filter(r=>val('sessions',r,'العميل')==c.id&&val('sessions',r,'تاريخ الجلسة')>=day(0)))+list('tasks',R('tasks').filter(r=>val('tasks',r,'العميل')==c.id&&open(r)))).join('');
