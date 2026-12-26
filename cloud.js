@@ -1,7 +1,7 @@
 (()=>{const box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:9;padding:40px 16px;overflow:auto';document.body.append(box);
 const login=t=>{box.hidden=false;box.innerHTML=`<h3>⚖️ Legal Desk</h3><input id="em" type="email" placeholder="البريد الإلكتروني"><input id="pw" type="password" placeholder="كلمة المرور"><button class="p" id="go">دخول</button><button id="rs">نسيت كلمة المرور؟</button><p>${t||''}</p>`;
-box.querySelector('#go').onclick=()=>firebase.auth().signInWithEmailAndPassword(box.querySelector('#em').value,box.querySelector('#pw').value).catch(()=>login('بيانات الدخول غير صحيحة'))};
-box.querySelector('#rs').onclick=()=>{const m=box.querySelector('#em').value.trim();if(!m)return alert('اكتب البريد الإلكتروني الأول');firebase.auth().sendPasswordResetEmail(m).then(()=>alert('لو البريد مسجل هتوصلك رسالة لتغيير كلمة المرور')).catch(()=>alert('تعذر الإرسال، راجع البريد والإنترنت'))};
+box.querySelector('#go').onclick=()=>firebase.auth().signInWithEmailAndPassword(box.querySelector('#em').value,box.querySelector('#pw').value).catch(()=>login('بيانات الدخول غير صحيحة'))
+box.querySelector('#rs').onclick=()=>{const m=box.querySelector('#em').value.trim();if(!m)return alert('اكتب البريد الإلكتروني الأول');firebase.auth().sendPasswordResetEmail(m).then(()=>alert('لو البريد مسجل هتوصلك رسالة لتغيير كلمة المرور')).catch(()=>alert('تعذر الإرسال، راجع البريد والإنترنت'))};};
 if(!window.firebase||!window.FIREBASE_CONFIG?.apiKey){box.innerHTML='<p>أكمل ملف firebase-config.js حسب README.</p>';return}
 firebase.initializeApp(FIREBASE_CONFIG);const F=firebase.firestore();let me,uid,shadow={},stops=[],users=[];
 const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);

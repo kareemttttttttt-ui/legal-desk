@@ -43,6 +43,17 @@ service cloud.firestore {
       allow create: if can('reports:approve') && valid(id) && newOk('approved');
       allow update: if aclOnly();
     }
+    // الحضور: الوقت لازم يكون وقت السيرفر، ولا تعديل ولا مسح
+    match /attendance/{id} {
+      allow read: if admin() || (active() && resource.data.uid == request.auth.uid);
+      allow create: if active() && request.resource.data.keys().hasOnly(['uid','name','d','cin'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.name == me().name
+        && id == request.auth.uid + '_' + request.resource.data.d
+        && request.resource.data.cin.at == request.time && request.resource.data.cin.photo.size() < 200000;
+      allow update: if active() && resource.data.uid == request.auth.uid && !('cout' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cout'])
+        && request.resource.data.cout.at == request.time && request.resource.data.cout.photo.size() < 200000;
+    }
     match /daily/{id} {
       allow read: if can('daily:view');
     }

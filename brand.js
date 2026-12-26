@@ -1,10 +1,13 @@
 /* هوية Legal Desk: الدخول، لوحة التحكم، القائمة، الملف الشخصي */
 (()=>{
-const DEF={name:'سلطان عزت',title:'المستشار القانوني المحامي',office:'مؤسسة جي بي إس للاستشارات القانونية وأعمال المحاماة',phone:'01030809384',email:'info@gps-lawyers.com',address:'8 ح طه حسين، النزهة الجديدة، مول بيزنس بلس، التسعين الشمالي، القاهرة الجديدة'};
+const DEF={name:'سلطان عزت',title:'المستشار القانوني المحامي',office:'مؤسسة جي بي إس للاستشارات القانونية — إحدى مؤسسات المستشار / سلطان عزت',phone:'01030809384',email:'info@gps-lawyers.com',address:'8 ح برج دنيا، شارع طه حسين، النزهة الجديدة، هايكستب'};
 const L={name:'اسم صاحب المكتب',title:'المسمى الوظيفي',office:'اسم المكتب',phone:'التليفون',email:'البريد',address:'العنوان'};
 let P={...DEF},open=false;
 const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));if(!localStorage.getItem('office'))localStorage.setItem('office',P.office);if(!localStorage.getItem('officeInfo'))localStorage.setItem('officeInfo',P.address+' — '+P.phone)}catch(e){}};
-try{P={...DEF,...JSON.parse(localStorage.getItem('profile')||'{}')}}catch(e){}keep();
+try{P={...DEF,...JSON.parse(localStorage.getItem('profile')||'{}')}}catch(e){}
+const OLD_OFFICE='مؤسسة جي بي إس للاستشارات القانونية وأعمال المحاماة';if(P.office==OLD_OFFICE)P.office=DEF.office;try{const o=localStorage.getItem('office');if(o==OLD_OFFICE||o=='مؤسسة GPS للاستشارات القانونية')localStorage.removeItem('office')}catch(e){}
+const OLD_ADDR='8 ح طه حسين، النزهة الجديدة، مول بيزنس بلس، التسعين الشمالي، القاهرة الجديدة';if(P.address==OLD_ADDR)P.address=DEF.address;try{if((localStorage.getItem('officeInfo')||'').startsWith(OLD_ADDR))localStorage.removeItem('officeInfo')}catch(e){}
+keep();
 const css=document.createElement('style');css.textContent=`
 :root{--bg:#F7F5F0;--card:#fff;--tx:#101B2D;--mu:#687386;--line:#e6e1d6;--nav:#101B2D;--gold:#B99A5B}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101B2D;--card:#172842;--tx:#F7F5F0;--mu:#a5afc0;--line:#2a3b59}}
@@ -29,7 +32,7 @@ document.head.append(css);
 const logo='<img src="logo.svg" alt="LEGAL DESK" width="56" height="56">';
 function login(){const go=document.getElementById('go');if(!go)return;const box=go.parentElement;if(box.classList.contains('form'))return;
 const f=document.createElement('div');f.className='form';f.append(...box.childNodes);box.classList.add('lg');
-box.innerHTML=`<div class="side">${logo}<h3>LEGAL DESK</h3><img class="av" src="owner.jpg" alt=""><p><b>${esc(P.office)}</b><br>${esc(P.name)} — ${esc(P.title)}</p><p>أهلاً بك، نظّم عمل مكتبك بثقة.</p></div>`;box.append(f)}
+box.innerHTML=`<div class="side">${logo}<h3>LEGAL DESK</h3><img class="av" src="owner.jpg" alt=""><p><b>${esc(P.office).replace(' — ','<br>')}</b><br>${esc(P.name)} — ${esc(P.title)}</p><p>أهلاً بك، نظّم عمل مكتبك بثقة.</p></div>`;box.append(f)}
 new MutationObserver(login).observe(document.body,{childList:true,subtree:true});login();
 const ref=()=>window.ME&&window.firebase?.apps?.length?firebase.firestore().collection('settings').doc('profile'):null;
 let sub=false;
@@ -48,7 +51,7 @@ if(hist.at(-1)!='home')return;
 const late=R('tasks').filter(r=>{const d=val('tasks',r,'تاريخ التسليم');return d&&d<day(0)&&!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'))}).length;
 const k=[['القضايا النشطة',R('cases').filter(r=>!/منتهي|مغلق|محفوظ/.test(val('cases',r,'الحالة')||'')).length],['جلسات اليوم',R('sessions').filter(r=>val('sessions',r,'تاريخ الجلسة')==day(0)).length],['مهام متأخرة',late]];
 const acts=R('tasks').flatMap(r=>(r.follow||[]).map(f=>`${f.d} — ${f.by}: ${f.type} (${r.v[0]})`)).sort().reverse().slice(0,5);
-a.querySelector('header').insertAdjacentHTML('afterend',`<div class="hero"><img class="av" src="owner.jpg" alt="" onclick="profileOpen()"><div><small>مرحبًا بك</small><b>${esc(P.name)}</b><small>${esc(P.title)}</small>${esc(P.office)}</div></div>`+
+a.querySelector('header').insertAdjacentHTML('afterend',`<div class="hero"><img class="av" src="owner.jpg" alt="" onclick="profileOpen()"><div><small>مرحبًا بك</small><b>${esc(P.name)}</b><small>${esc(P.title)}</small>${esc(P.office).replace(' — ','<br>')}</div></div>`+
 (open?`<div class="c">${Object.entries(L).map(([x,l])=>`<label>${l}<input id="pf_${x}" value="${esc(P[x])}" ${window.ME?.role=='admin'?'':'disabled'}></label>`).join('')}<button class="p" onclick="profileSave()">حفظ الملف الشخصي</button></div>`:'')+
 `<div class="k">${k.map(([l,v])=>`<div class="c"><b>${v}</b>${l}</div>`).join('')}</div>`);
 a.insertAdjacentHTML('beforeend',calendar()+`<h3>آخر الأنشطة</h3><div class="c">${acts.map(esc).join('<br>')||'لا يوجد نشاط بعد'}</div>`)};
