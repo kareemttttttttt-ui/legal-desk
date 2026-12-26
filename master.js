@@ -1,3 +1,22 @@
+/* خانات إضافية يضيفها المدير بنفسه من غير برمجة */
+const XF=(()=>{
+const names={},drafts={},subs=new Set();
+const ref=k=>firebase.firestore().collection('settings').doc('xf_'+k);
+function mount(k,before){
+  const d=drafts[k]||(drafts[k]={}),el=document.createElement('div');before.before(el);
+  const save=list=>{names[k]=list;ref(k).set({xf:list}).catch(()=>alert('لم يتم حفظ الخانة'));draw()};
+  const draw=()=>{const admin=window.ME?.role=='admin';el.textContent='';
+    (names[k]||[]).forEach(n=>{const l=document.createElement('label'),i=document.createElement('input');l.textContent=n;i.value=d[n]||'';i.oninput=()=>d[n]=i.value;l.append(i);el.append(l);
+      if(admin){const x=document.createElement('button');x.type='button';x.textContent='حذف خانة '+n;x.onclick=()=>{if(confirm('حذف خانة «'+n+'»؟'))save(names[k].filter(y=>y!=n))};el.append(x)}});
+    if(admin){const b=document.createElement('button');b.type='button';b.textContent='+ إضافة خانة';b.onclick=()=>{const n=(prompt('اسم الخانة الجديدة')||'').trim();if(n&&!(names[k]||[]).includes(n))save([...(names[k]||[]),n])};el.append(b)}};
+  draw();
+  if(!subs.has(k)){subs.add(k);ref(k).onSnapshot(s=>{names[k]=s.data()?.xf||[];if(el.isConnected)draw();else document.querySelector('[data-xf="'+k+'"]')?.redraw()},()=>subs.delete(k))}
+  el.dataset.xf=k;el.redraw=draw;
+}
+return {mount,take(k){const out={};for(const n of names[k]||[]){const v=(drafts[k]?.[n]||'').trim();if(v)out[n]=v}drafts[k]={};return out},
+  html:o=>Object.entries(o||{}).map(([n,v])=>'<br><small>'+esc(n)+': '+esc(v)+'</small>').join('')};
+})();
+
 /* استيراد "شيت الأعمال" (المدير فقط). الملف بيتقري من الجهاز ومابيترفعش على GitHub */
 (()=>{
 const norm=s=>String(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
@@ -145,7 +164,7 @@ draw=function(){
   prev();
   if(hist.at(-1)!='money'||!window.ME||ME.role!='admin')return;
   const box=document.createElement('div');box.className='c';
-  const n=R('money').length,back=trash().filter(r=>r.bulk);
+  const n=R('money').length,back=[...new Map(trash().filter(r=>r.bulk).map(r=>[r.id,r])).values()];
   const btn=(text,fn)=>{const b=document.createElement('button');b.className='p';b.textContent=text;b.onclick=fn;box.append(b)};
   if(n)btn('🗑️ مسح كل الحسابات ('+n+')',()=>{
     if((prompt('هيتمسح '+R('money').length+' بند من الحسابات. للتأكيد اكتب: مسح')||'').trim()!='مسح')return;
@@ -156,7 +175,7 @@ draw=function(){
   if(back.length)btn('↩️ استرجاع اللي اتمسح ('+back.length+')',()=>{
     if(!confirm('استرجاع '+back.length+' بند؟'))return;
     back.forEach(r=>{delete r.del;delete r.bulk;if(r.x)r.x={...r.x,k:String(r.x.k).replace(/^(del\|)+/,'')};R('money').push(r)});
-    cloudSync();window.TRASH.money=trash().filter(r=>!back.includes(r));draw();
+    cloudSync();window.TRASH.money=trash().filter(r=>!back.some(b=>b.id==r.id));draw();
   });
   if(box.firstChild)$('a').append(box);
 };
@@ -191,11 +210,12 @@ function save(){
     window.__led.put({'التاريخ':date,'كود الملف':code,'العميل':name(val('files',f,'العميل')),'نوع المصروف':'عهدة موظف','البيان':note,'المبلغ (ج.م)':amt,'طريقة الدفع':'نقدي','مصدر السداد':src,'مين المتحمل':src,'مغطى بأمانة':src=='أمانة'?amt:0,'مستحق على العميل':src.includes('مستحق')?amt:0,'ملاحظات':'من عهدة '+emp},null);
     const r=R('money').at(-1);r.x={...r.x,cu:{emp,t}};
   }
+  const extra=XF.take('custody');if(Object.keys(extra).length){const r=R('money').at(-1);r.x={...r.x,extra}}
   cloudSync();show();
 }
 function show(){
   const list=all(),emps=[...new Set([...list.map(r=>r.x.cu.emp),...(window.staff?staff().map(u=>u.name):[])])];
-  const line=r=>`<div style="border-bottom:1px solid var(--line);padding:6px 0">${esc(val('money',r,'التاريخ'))} — <b>${r.x.cu.t=='give'?'+':'−'}${fmt(num(r))} ج</b> ${r.fno?'• ملف '+esc(r.fno):''}<br><small>${esc(r.x.row?r.x.row['البيان']:val('money',r,'ملاحظات'))}</small></div>`;
+  const line=r=>`<div style="border-bottom:1px solid var(--line);padding:6px 0">${esc(val('money',r,'التاريخ'))} — <b>${r.x.cu.t=='give'?'+':'−'}${fmt(num(r))} ج</b> ${r.fno?'• ملف '+esc(r.fno):''}<br><small>${esc(r.x.row?r.x.row['البيان']:val('money',r,'ملاحظات'))}</small>${XF.html(r.x.extra)}</div>`;
   const cards=[...new Set(list.map(r=>r.x.cu.emp))].map((e,i)=>{
     const mine=list.filter(r=>r.x.cu.emp==e),open=mine.filter(r=>r.x.cu.t!='settle'&&!r.x.cu.s);
     const sum=t=>open.filter(r=>r.x.cu.t==t).reduce((a,r)=>a+num(r),0),bal=sum('give')-sum('spend');
@@ -212,6 +232,7 @@ function show(){
   <div id="cu_w" hidden><label>رقم الملف (لو المصروف تبع ملف)<input id="cu_f"></label>
   <label>يتحمله<select id="cu_s"><option>من فلوس المكتب ومستحق على العميل</option><option>من فلوس المكتب وتكلفة عليه</option><option>أمانة</option></select></label></div>
   <button class="p" id="cu_ok">حفظ</button></div>${cards.join('')||'<div class="c">لسه مفيش عهد.</div>'}`;
+  XF.mount('custody',box.querySelector('#cu_ok'));
   box.querySelector('#cu_x').onclick=()=>{box.remove();draw()};
   box.querySelector('#cu_t').onchange=e=>box.querySelector('#cu_w').hidden=e.target.value!='spend';
   box.querySelector('#cu_ok').onclick=save;
@@ -316,17 +337,18 @@ function page(a){
   ${admin()?`<textarea id="sh_r${i}_${j}" rows="2" placeholder="اكتب ردك على البند"></textarea><button class="p" data-i="${i}" data-j="${j}" data-s="✅ موافق">موافق</button><button data-i="${i}" data-j="${j}" data-s="❌ مرفوض">مرفوض</button><button data-i="${i}" data-j="${j}" data-s="💬 تم الرد">رد بس</button>`:''}</div>`;
   a.insertAdjacentHTML('beforeend',(err?`<div class="c">⚠️ ${err}</div>`:'')+
   `<div class="c"><label>الموضوع<input id="sh_t" value="${esc(draft.t)}"></label><label>رقم الملف (اختياري)<input id="sh_f" value="${esc(draft.f)}"></label><div id="sh_p"></div><button id="sh_add">+ إضافة بند</button><button class="p" id="sh_ok">إرسال للمدير</button></div>`+
-  (items.map((x,i)=>`<div class="c"><b>${esc(x.title)}</b><br><small>${esc(x.by)} • ${esc(x.at)}${x.file?' • ملف '+esc(x.file):''}</small>${pts(x).map((p,j)=>point(x,i,p,j)).join('')}</div>`).join('')||'<div class="c">لسه مفيش عروض.</div>'));
+  (items.map((x,i)=>`<div class="c"><b>${esc(x.title)}</b><br><small>${esc(x.by)} • ${esc(x.at)}${x.file?' • ملف '+esc(x.file):''}</small>${XF.html(x.extra)}${pts(x).map((p,j)=>point(x,i,p,j)).join('')}</div>`).join('')||'<div class="c">لسه مفيش عروض.</div>'));
   const rows=()=>{$('sh_p').innerHTML=draft.p.map((v,j)=>`<label>البند ${j+1}<textarea rows="2" data-p="${j}">${esc(v)}</textarea></label>${draft.p.length>1?`<button data-x="${j}">حذف البند ${j+1}</button>`:''}`).join('');
     $('sh_p').querySelectorAll('[data-p]').forEach(e=>e.oninput=()=>draft.p[e.dataset.p]=e.value);
     $('sh_p').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{draft.p.splice(e.dataset.x,1);rows()})};
   rows();
+  XF.mount('show',$('sh_ok'));
   $('sh_t').oninput=e=>draft.t=e.target.value;$('sh_f').oninput=e=>draft.f=e.target.value;
   $('sh_add').onclick=()=>{draft.p.push('');rows();$('sh_p').querySelector(`[data-p="${draft.p.length-1}"]`).focus()};
   $('sh_ok').onclick=()=>{
     const title=draft.t.trim(),list=draft.p.map(t=>t.trim()).filter(Boolean);if(!title||!list.length)return alert('اكتب الموضوع وبند واحد على الأقل');
     const id=Date.now()*1000+Math.floor(Math.random()*1000);
-    col().doc(String(id)).set({id,uid,by:ME.name,title,file:draft.f.trim(),items:list.map(t=>({t})),at:new Date().toLocaleString('ar-EG')}).catch(fail);
+    col().doc(String(id)).set({id,uid,by:ME.name,title,file:draft.f.trim(),items:list.map(t=>({t})),extra:XF.take('show'),at:new Date().toLocaleString('ar-EG')}).catch(fail);
     draft={t:'',f:'',p:['']};document.activeElement.blur();setTimeout(draw,300);
   };
   a.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
@@ -361,8 +383,9 @@ function show(){
   <button class="p" id="of_ok">حفظ</button></div>
   <label>الشهر<input id="of_m" type="month" value="${month}"></label>
   <div class="c"><b>الإجمالي: ${fmt(total(list))} ج</b>${CATS.map(c=>{const t=total(list.filter(r=>r.x.office.cat==c));return t?`<br>${c}: ${fmt(t)} ج`:''}).join('')}</div>
-  ${list.map(r=>`<div class="c">${esc(val('money',r,'التاريخ'))} — <b>${esc(r.x.office.cat)}</b> — ${fmt(num(r))} ج${r.x.office.note?'<br><small>'+esc(r.x.office.note)+'</small>':''}<br><button data-id="${r.id}">مسح</button></div>`).join('')}`;
+  ${list.map(r=>`<div class="c">${esc(val('money',r,'التاريخ'))} — <b>${esc(r.x.office.cat)}</b> — ${fmt(num(r))} ج${r.x.office.note?'<br><small>'+esc(r.x.office.note)+'</small>':''}${XF.html(r.x.extra)}<br><button data-id="${r.id}">مسح</button></div>`).join('')}`;
   const q=i=>box.querySelector('#'+i);
+  XF.mount('office',q('of_ok'));
   q('of_x').onclick=()=>{box.remove();draw()};
   q('of_c').onchange=()=>q('of_w').hidden=q('of_c').value!='أخرى';
   q('of_m').onchange=()=>{month=q('of_m').value;show()};
@@ -370,7 +393,7 @@ function show(){
     const cat=q('of_c').value,note=cat=='أخرى'?q('of_n').value.trim():'',amt=Number(q('of_a').value),date=q('of_d').value;
     if(!(amt>0)||!date)return alert('اكتب المبلغ والتاريخ');
     if(cat=='أخرى'&&!note)return alert('اكتب في الملاحظات إيه هي الأخرى');
-    const r={id:Date.now()*1000+Math.floor(Math.random()*1000),v:S.money.f.map(()=>''),x:{office:{cat,note}}};
+    const r={id:Date.now()*1000+Math.floor(Math.random()*1000),v:S.money.f.map(()=>''),x:{office:{cat,note},extra:XF.take('office')}};
     const set=(l,v)=>{const i=S.money.f.findIndex(f=>f.split(':')[0]==l);if(i>=0)r.v[i]=String(v)};
     set('نوع العملية','رسوم المكتب');set('المبلغ',amt);set('التاريخ',date);set('نوع المصروف',cat);set('ملاحظات',note);
     R('money').push(r);cloudSync();month=date.slice(0,7);show();
@@ -388,5 +411,39 @@ draw=function(){
   const b=document.createElement('button');b.className='p';b.textContent='🏢 مصروفات المكتب';
   b.onclick=()=>{box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:50;overflow:auto;padding:16px';document.body.append(box);month=day(0).slice(0,7);show()};
   const h=$('a').querySelector('header');h?h.after(b):$('a').prepend(b);
+};
+})();
+
+/* حذف عميل ومعاه ملفاته (للمدير)، بيروح سلة المحذوفات ويتسترجع. الحسابات مابتتمسحش */
+(()=>{
+const KS=['files','cases','sessions','tasks','visits','poa','orig','docs'];
+const tr=k=>{const t=window.TRASH||(window.TRASH={});return t[k]||(t[k]=[])};
+function move(list,del){
+  list.forEach(([k,r])=>{if(del){r.del=new Date().toLocaleString('ar-EG');r.cdel=del}else{delete r.del;delete r.cdel;R(k).push(r)}});
+  if(!del)cloudSync();
+  else{cloudSync();list.forEach(([k,r])=>{DB[k]=R(k).filter(x=>x.id!=r.id);if(!tr(k).some(x=>x.id==r.id))tr(k).push(r)})}
+  if(!del)list.forEach(([k,r])=>window.TRASH[k]=tr(k).filter(x=>x.id!=r.id));
+}
+const prev=draw;
+draw=function(){
+  prev();
+  if(!window.ME||ME.role!='admin')return;
+  const k=hist.at(-1),a=$('a'),btn=text=>{const b=document.createElement('button');b.className='p';b.textContent=text;a.append(b);return b};
+  if(k=='file'){
+    const c=R('clients').find(x=>x.id==client);if(!c)return;
+    btn('🗑️ حذف العميل').onclick=()=>{
+      const linked=KS.flatMap(s=>{if(!S[s])return[];const i=S[s].f.findIndex(f=>isC(f.split(':')[0]));return i<0?[]:R(s).filter(r=>r.v[i]==c.id).map(r=>[s,r])});
+      const files=linked.filter(x=>x[0]=='files').length;
+      if(!confirm('حذف العميل «'+c.v[0]+'»؟\nهيتحذف معاه '+files+' ملف و'+(linked.length-files)+' سجل تاني (جلسات، مهام، توكيلات...).\nالحسابات مش هتتمسح.'))return;
+      move([['clients',c],...linked],c.id);go('clients');
+    };
+  }
+  if(k=='clients'){
+    tr('clients').filter(c=>c.cdel).forEach(c=>{
+      btn('↩️ استرجاع العميل: '+c.v[0]).onclick=()=>{
+        move(['clients',...KS].flatMap(s=>tr(s).filter(r=>r.cdel==c.id).map(r=>[s,r])),0);draw();
+      };
+    });
+  }
 };
 })();
