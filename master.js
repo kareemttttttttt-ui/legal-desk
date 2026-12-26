@@ -184,6 +184,7 @@ draw=function(){
 /* عهدة الموظفين (للمدير): بتتسجل جوه الحسابات، ومصروف الملف بينزل في حساب الملف */
 (()=>{
 let box;
+const TYPES=['رسوم جهات حكومية','رسوم عامة','انتقالات','تصوير وطباعة','إكرامية','أخرى'];
 const num=r=>Number(val('money',r,'المبلغ'))||0, fmt=n=>(Math.round(n*100)/100).toLocaleString('en');
 const all=()=>R('money').filter(r=>r.x&&r.x.cu&&!r.del);
 const set=(r,l,v)=>{const i=S.money.f.findIndex(f=>f.split(':')[0]==l);if(i>=0)r.v[i]=String(v)};
@@ -202,20 +203,24 @@ function save(){
   const q=i=>box.querySelector('#'+i).value.trim();
   const emp=q('cu_e'),amt=Number(q('cu_a')),date=q('cu_d'),note=q('cu_n'),t=q('cu_t'),code=q('cu_f');
   if(!emp||!(amt>0)||!date)return alert('اكتب اسم الموظف والمبلغ والتاريخ');
+  const cat=t=='spend'?q('cu_c'):'',other=cat=='أخرى'?q('cu_o'):'';
+  if(t=='spend'&&!cat)return alert('اختار نوع المصروف');
+  if(cat=='أخرى'&&!other)return alert('اكتب إيه هي الأخرى');
+  const kind=other?cat+': '+other:cat;
   if(t=='give')add({emp,t},'عهدة موظف',amt,date,'عهدة '+emp+(note?' — '+note:''));
-  else if(!code)add({emp,t},'مصروف من العهدة',amt,date,emp+(note?' — '+note:''));
+  else if(!code)set(add({emp,t,cat,other},'مصروف من العهدة',amt,date,emp+' — '+kind+(note?' — '+note:'')),'نوع المصروف',cat);
   else{
     const f=R('files').find(f=>String(f.fno)==code);if(!f)return alert('مفيش ملف برقم '+code);
     const src=q('cu_s');
-    window.__led.put({'التاريخ':date,'كود الملف':code,'العميل':name(val('files',f,'العميل')),'نوع المصروف':'عهدة موظف','البيان':note,'المبلغ (ج.م)':amt,'طريقة الدفع':'نقدي','مصدر السداد':src,'مين المتحمل':src,'مغطى بأمانة':src=='أمانة'?amt:0,'مستحق على العميل':src.includes('مستحق')?amt:0,'ملاحظات':'من عهدة '+emp},null);
-    const r=R('money').at(-1);r.x={...r.x,cu:{emp,t}};
+    window.__led.put({'التاريخ':date,'كود الملف':code,'العميل':name(val('files',f,'العميل')),'نوع المصروف':cat,'البيان':[other,note].filter(Boolean).join(' — '),'المبلغ (ج.م)':amt,'طريقة الدفع':'نقدي','مصدر السداد':src,'مين المتحمل':src,'مغطى بأمانة':src=='أمانة'?amt:0,'مستحق على العميل':src.includes('مستحق')?amt:0,'ملاحظات':'من عهدة '+emp},null);
+    const r=R('money').at(-1);r.x={...r.x,cu:{emp,t,cat,other}};
   }
   const extra=XF.take('custody');if(Object.keys(extra).length){const r=R('money').at(-1);r.x={...r.x,extra}}
   cloudSync();show();
 }
 function show(){
   const list=all(),emps=[...new Set([...list.map(r=>r.x.cu.emp),...(window.staff?staff().map(u=>u.name):[])])];
-  const line=r=>`<div style="border-bottom:1px solid var(--line);padding:6px 0">${esc(val('money',r,'التاريخ'))} — <b>${r.x.cu.t=='give'?'+':'−'}${fmt(num(r))} ج</b> ${r.fno?'• ملف '+esc(r.fno):''}<br><small>${esc(r.x.row?r.x.row['البيان']:val('money',r,'ملاحظات'))}</small>${XF.html(r.x.extra)}</div>`;
+  const line=r=>`<div style="border-bottom:1px solid var(--line);padding:6px 0">${esc(val('money',r,'التاريخ'))} — <b>${r.x.cu.t=='give'?'+':'−'}${fmt(num(r))} ج</b> ${r.x.cu.cat?'• '+esc(r.x.cu.cat):''} ${r.fno?'• ملف '+esc(r.fno):''}<br><small>${esc(r.x.row?r.x.row['البيان']:val('money',r,'ملاحظات'))}</small>${XF.html(r.x.extra)}</div>`;
   const cards=[...new Set(list.map(r=>r.x.cu.emp))].map((e,i)=>{
     const mine=list.filter(r=>r.x.cu.emp==e),open=mine.filter(r=>r.x.cu.t!='settle'&&!r.x.cu.s);
     const sum=t=>open.filter(r=>r.x.cu.t==t).reduce((a,r)=>a+num(r),0),bal=sum('give')-sum('spend');
@@ -229,12 +234,14 @@ function show(){
   <label>الموظف<input id="cu_e" list="cu_l"></label><datalist id="cu_l">${emps.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
   <label>المبلغ<input id="cu_a" type="number" min="0" step="any"></label><label>التاريخ<input id="cu_d" type="date" value="${day(0)}"></label>
   <label>البيان<input id="cu_n"></label>
-  <div id="cu_w" hidden><label>رقم الملف (لو المصروف تبع ملف)<input id="cu_f"></label>
+  <div id="cu_w" hidden><label>نوع المصروف<select id="cu_c"><option value="">اختار</option>${TYPES.map(c=>`<option>${c}</option>`).join('')}</select></label>
+  <label id="cu_ow" hidden>إيه هي الأخرى؟<input id="cu_o"></label><label>رقم الملف (لو المصروف تبع ملف)<input id="cu_f"></label>
   <label>يتحمله<select id="cu_s"><option>من فلوس المكتب ومستحق على العميل</option><option>من فلوس المكتب وتكلفة عليه</option><option>أمانة</option></select></label></div>
   <button class="p" id="cu_ok">حفظ</button></div>${cards.join('')||'<div class="c">لسه مفيش عهد.</div>'}`;
   XF.mount('custody',box.querySelector('#cu_ok'));
   box.querySelector('#cu_x').onclick=()=>{box.remove();draw()};
   box.querySelector('#cu_t').onchange=e=>box.querySelector('#cu_w').hidden=e.target.value!='spend';
+  box.querySelector('#cu_c').onchange=e=>box.querySelector('#cu_ow').hidden=e.target.value!='أخرى';
   box.querySelector('#cu_ok').onclick=save;
   [...new Set(list.map(r=>r.x.cu.emp))].forEach((e,i)=>box.querySelectorAll(`[data-e="${i}"] [data-s]`).forEach(b=>b.onclick=()=>{
     const open=list.filter(r=>r.x.cu.emp==e&&r.x.cu.t!='settle'&&!r.x.cu.s);
@@ -446,4 +453,25 @@ draw=function(){
     });
   }
 };
+})();
+
+/* فاصلة الآلاف وإنت بتكتب أي مبلغ (2,500). البرنامج نفسه بيقرا الرقم من غير فاصلة */
+(()=>{
+const raw=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+const clean=s=>String(s).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.').replace(/[^\d.-]/g,'');
+const pretty=s=>clean(s).replace(/^(-?)(\d+)/,(m,sign,n)=>sign+n.replace(/\B(?=(\d{3})+$)/g,','));
+function wire(i){
+  if(i.dataset.money||!i.closest('label')?.textContent.trim().startsWith('المبلغ'))return;
+  i.dataset.money=1;i.type='text';i.inputMode='decimal';
+  Object.defineProperty(i,'value',{get:()=>clean(raw.get.call(i)),set:v=>raw.set.call(i,pretty(v))});
+  i.addEventListener('input',()=>{
+    const old=raw.get.call(i),left=clean(old.slice(0,i.selectionStart)).length,now=pretty(old);
+    raw.set.call(i,now);
+    let p=0,c=0;while(p<now.length&&c<left)if(now[p++]!=',')c++;
+    i.setSelectionRange(p,p);
+  });
+  raw.set.call(i,pretty(raw.get.call(i)));
+}
+const scan=()=>document.querySelectorAll('label input:not([data-money])').forEach(wire);
+new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();
 })();

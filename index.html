@@ -90,10 +90,12 @@ R('log').push({at:new Date().toLocaleString('ar-EG'),t:(before?'تعديل في 
 if(k=='sessions'){const n=val(k,r,'الجلسة القادمة');if(n&&val(k,r,'القرار')){const same=x=>['العميل','رقم القضية','المحكمة والدائرة'].every(l=>val(k,x,l)==val(k,r,l))&&val(k,x,'تاريخ الجلسة')==n;
 if(!R(k).some(same))R(k).push({id:Date.now()+1,fno:r.fno||'',v:S[k].f.map((f,i)=>{const l=f.split(':')[0];return l=='تاريخ الجلسة'?n:['العميل','رقم القضية','المحكمة والدائرة','المحامي'].includes(l)?v[i]:''})})}}
 try{cloudSync();msg=''}catch(e){msg='تعذر الحفظ على هذا الجهاز؛ البيانات ستضيع عند الإغلاق.'}edit=0;back()}
+const fm=x=>x!==''&&x!=null&&isFinite(x)?Number(x).toLocaleString('en',{maximumFractionDigits:2}):x;
+const fmNotes=s=>String(s).replace(/((?:المبلغ \(ج\.م\)|مغطى بأمانة|مستحق على العميل): )(-?\d+(?:\.\d+)?)/g,(m,a,n)=>a+fm(n));
 const day=n=>{const d=new Date(Date.now()+n*864e5);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-function card(k,r){const i=S[k].f.findIndex(isC),t=k=='money'?val(k,r,'نوع العملية')+' — '+val(k,r,'المبلغ'):i==0?name(r.v[0])+' — '+r.v[1]:r.v[0];
+function card(k,r){const i=S[k].f.findIndex(isC),t=k=='money'?val(k,r,'نوع العملية')+' — '+fm(val(k,r,'المبلغ')):i==0?name(r.v[0])+' — '+r.v[1]:r.v[0];
 let w='';if(k=='sessions'){const L=val(k,r,'المحامي'),d=val(k,r,'تاريخ الجلسة'),h=val(k,r,'التوقيت');if(!L)w='⚠️ بلا محامٍ';else if(R(k).some(x=>x!=r&&val(k,x,'المحامي')==L&&val(k,x,'تاريخ الجلسة')==d&&val(k,x,'التوقيت')==h))w='⚠️ تعارض مواعيد'}
-const det=r.v.map((v,j)=>j&&v?S[k].f[j].split(':')[0]+': '+(isC(S[k].f[j])?name(v):v):'').filter(Boolean).join(' · ');
+const det=r.v.map((v,j)=>j&&v?S[k].f[j].split(':')[0]+': '+(isC(S[k].f[j])?name(v):k=='money'&&S[k].f[j]=='المبلغ'?fm(v):fmNotes(v)):'').filter(Boolean).join(' · ');
 return `<div class="c" ${k=='money'?'':`onclick="${k=='clients'?`openClient(${r.id})`:`openRec('${k}',${r.id})`}"`}><b>${esc(t)}</b><br><small>${esc(det)}</small> ${w}</div>`}
 draw=function(){base();const k=hist.at(-1),a=$('a'),mine=(s,r)=>!client||S[s].f.some((f,i)=>isC(f)&&r.v[i]==client);
 if(k=='home'){const n=[R('clients').length,R('cases').length,R('files').filter(r=>val('files',r,'الحالة')!='محفوظ').length,R('files').filter(r=>val('files',r,'الحالة')=='محفوظ').length,R('sessions').filter(r=>val('sessions',r,'تاريخ الجلسة')==day(0)).length,R('sessions').filter(r=>{const d=val('sessions',r,'تاريخ الجلسة');return d>=day(0)&&d<=day(7)}).length,R('tasks').filter(r=>{const d=val('tasks',r,'تاريخ التسليم');return d&&d<day(0)&&!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'))}).length,R('orig').filter(r=>['مع موظف','جهة خارجية'].includes(val('orig',r,'الحالة'))).length,R('poa').filter(r=>val('poa',r,'الحالة')=='يحتاج مراجعة').length];a.querySelectorAll('.g i').forEach((e,i)=>e.textContent=n[i])}
@@ -103,7 +105,7 @@ if(!LIVE.includes(k))return;const st=S[k].f.includes('الحالة');
 let rows=R(k).filter(r=>mine(k,r));if(st)rows=rows.filter(r=>k=='tasks'&&S[k].tabs[tab]=='متأخرة'?isLate(r)||val(k,r,'الحالة')=='متأخرة':val(k,r,'الحالة')==S[k].tabs[tab]);
 if(k=='daily')rows=rows.filter(r=>(stampDay(r)==day(0))==(tab==0));
 if(k=='sessions'){const end=day([0,7,30,0][tab]),dt=r=>val(k,r,'تاريخ الجلسة');rows=rows.filter(r=>tab==3?dt(r)<day(0):dt(r)>=day(0)&&dt(r)<=end).sort((a,b)=>(tab==3?-1:1)*dt(a).localeCompare(dt(b)))}
-let sum='';if(k=='money'){const by={};rows.forEach(r=>by[val(k,r,'نوع العملية')]=(by[val(k,r,'نوع العملية')]||0)+Number(val(k,r,'المبلغ')));sum=Object.entries(by).map(([x,y])=>`<div class="c">${esc(x)}: <b>${y}</b></div>`).join('')}
+let sum='';if(k=='money'){const by={};rows.forEach(r=>by[val(k,r,'نوع العملية')]=(by[val(k,r,'نوع العملية')]||0)+Number(val(k,r,'المبلغ')));sum=Object.entries(by).map(([x,y])=>`<div class="c">${esc(x)}: <b>${fm(y)}</b></div>`).join('')}
 const e=a.querySelector('.e');e.outerHTML=(msg?`<div class="c">⚠️ ${msg}</div>`:'')+sum+(rows.map(r=>card(k,r)).join('')||e.outerHTML);
 if(k=='clients'){a.querySelector('button.p+input+button')?.remove();const q=a.querySelector('input');q.oninput=()=>a.querySelectorAll('.c').forEach(c=>c.hidden=!c.textContent.includes(q.value))}};
 draw();
@@ -115,7 +117,7 @@ function report(fin){const c=Q.c,inR=d=>d>=Q.from&&d<=Q.to,of=k=>R(k).filter(r=>
 const sec=(t,a)=>`\n${t}:\n${a.length?a.map(x=>'- '+x).join('\n'):'- لا يوجد'}\n`;
 let out=`تقرير ${fin?'مالي':'فني'} — ${name(c)}\nالفترة من ${Q.from} إلى ${Q.to}\n`;
 if(fin){const m=of('money').filter(r=>inR(val('money',r,'التاريخ'))&&val('money',r,'نوع العملية')!='رسوم المكتب');
-out+=sec('حركة الفترة',m.map(r=>[r.fno||'—',val('money',r,'التاريخ'),val('money',r,'نوع العملية'),val('money',r,'المبلغ')].join(' | ')));
+out+=sec('حركة الفترة',m.map(r=>[r.fno||'—',val('money',r,'التاريخ'),val('money',r,'نوع العملية'),fm(val('money',r,'المبلغ'))].join(' | ')));
 out+=sec('الإجمالي الحالي',balanceLines(balance(c),true).map(([l,v])=>l+': '+v))}
 else{const list=(k,dl,ls)=>of(k).filter(r=>inR(val(k,r,dl))).map(r=>[val(k,r,dl),...ls.map(l=>val(k,r,l))].map(v=>v||'—').join(' | '));
 const t=of('tasks');
@@ -227,7 +229,7 @@ const vt=visitTask;visitTask=function(id){const v=R('visits').find(x=>x.id==id),
 window.toExcel=k=>{if(!allowed(k,'download'))return deny();const f=S[k].f.map(x=>x.split(':')[0]),rows=R(k).filter(r=>!client||f.some((l,i)=>isC(l)&&r.v[i]==client)).map(r=>[r.fno||'',...f.map((l,i)=>isC(l)?name(r.v[i]):r.v[i]||'')]);
 const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['رقم الملف',...f],...rows]);wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'بيانات');XLSX.writeFile(wb,k+'-'+day(0)+'.xlsx')};
 printStatement=function(){const b=balance(client);printText('كشف حساب — '+name(client)+' ('+ccode(client)+')',
-b.rows.filter(r=>val('money',r,'نوع العملية')!='رسوم المكتب').sort((x,y)=>val('money',x,'التاريخ').localeCompare(val('money',y,'التاريخ'))).map(r=>[r.fno?'ملف '+r.fno:'',...['التاريخ','نوع العملية','المبلغ','رقم الإيصال','ملاحظات'].map(l=>val('money',r,l))].filter(Boolean).join(' | ')).join('\n')+'\n\n'+balanceLines(b,true).map(([l,v])=>l+': '+v).join('\n'))};
+b.rows.filter(r=>val('money',r,'نوع العملية')!='رسوم المكتب').sort((x,y)=>val('money',x,'التاريخ').localeCompare(val('money',y,'التاريخ'))).map(r=>[r.fno?'ملف '+r.fno:'',...['التاريخ','نوع العملية','المبلغ','رقم الإيصال','ملاحظات'].map(l=>l=='المبلغ'?fm(val('money',r,l)):fmNotes(val('money',r,l)))].filter(Boolean).join(' | ')).join('\n')+'\n\n'+balanceLines(b,true).map(([l,v])=>l+': '+v).join('\n'))};
 })();
 </script>
 <style>

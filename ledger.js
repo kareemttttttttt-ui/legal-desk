@@ -44,7 +44,7 @@ function list(){
   <h3>📒 مصروفات الملفات</h3><input id="lq" placeholder="ابحث بالكود أو العميل أو البيان ثم Enter" value="${esc(q)}">
   <p><b>${all.length}</b> بند — الإجمالي <b>${money(all.reduce((t,r)=>t+Number(r.x.row['المبلغ (ج.م)'])||t,0))}</b> ج</p>
   <div style="overflow:auto"><table style="border-collapse:collapse;white-space:nowrap;font-size:13px"><tr>${COL.map(n=>`<th style="border:1px solid #8886;padding:4px">${n}</th>`).join('')}</tr>
-  ${part.map((r,i)=>`<tr data-r="${i}" style="cursor:pointer">${COL.map(n=>`<td style="border:1px solid #8886;padding:4px">${esc(String(r.x.row[n]??''))}</td>`).join('')}</tr>`).join('')}</table></div>
+  ${part.map((r,i)=>`<tr data-r="${i}" style="cursor:pointer">${COL.map(n=>`<td style="border:1px solid #8886;padding:4px">${esc(String((['المبلغ (ج.م)','مغطى بأمانة','مستحق على العميل'].includes(n)?fm(r.x.row[n]):r.x.row[n])??''))}</td>`).join('')}</tr>`).join('')}</table></div>
   <button id="lp">السابق</button> صفحة ${page+1} من ${Math.max(1,Math.ceil(all.length/50))} <button id="ln">التالي</button>`;
   const on=(i,f)=>box.querySelector(i).onclick=f;
   on('#lx',()=>{box.remove();box=null;draw()});on('#la',()=>form());

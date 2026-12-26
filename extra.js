@@ -13,7 +13,7 @@ b.due=Math.round((b.fees+b.gov+b.adm-b.paid+Math.max(0,-b.trust))*100)/100;
 b.late=b.due>0&&rows.some(r=>{const d=val('money',r,'تاريخ الاستحقاق');return d&&d<day(0)});return b}
 const balanceLines=(b,forClient)=>[['رسوم الأمانة المدفوعة',b.amana],['المصروف من الأمانة',b.used],[b.trust<0?'عجز الأمانة':'المتبقي في الأمانة',Math.abs(b.trust)],
 ['الأتعاب المتفق عليها',b.fees],['المحصل من العميل',b.paid],...(b.gov+b.adm?[['مصروفات سابقة على العميل',b.gov+b.adm]]:[]),['رسوم دفعها العميل مباشرة',b.direct],
-...(forClient?[]:[['رسوم المكتب',b.office]]),[b.due<0?'رصيد للعميل':'المتبقي على العميل',Math.abs(b.due)]];
+...(forClient?[]:[['رسوم المكتب',b.office]]),[b.due<0?'رصيد للعميل':'المتبقي على العميل',Math.abs(b.due)]].map(([l,v])=>[l,fm(v)]);
 function sessionAlerts(def){const out=[];for(const r of R('sessions')){const d=val('sessions',r,'تاريخ الجلسة');if(!d)continue;
 const who=name(val('sessions',r,'العميل')),left=Math.round((Date.parse(d)-Date.parse(day(0)))/864e5);
 if(left<0){if(!val('sessions',r,'القرار'))out.push('❗ جلسة '+d+' فاتت من غير قرار — '+who);continue}
@@ -25,12 +25,12 @@ function printText(title,text){const p=document.createElement('div');p.id='print
 document.getElementById('print')?.remove();document.body.append(p);window.print()}
 document.head.insertAdjacentHTML('beforeend','<style>#print{display:none}#print pre{white-space:pre-wrap;font:14px Tahoma,Arial}@media print{body>*{display:none!important}#print{display:block!important;background:#fff;color:#000;padding:16px}}</style>');
 function printStatement(){const b=balance(client);printText('كشف حساب — '+name(client)+' ('+ccode(client)+')',
-b.rows.filter(r=>val('money',r,'نوع العملية')!='رسوم المكتب').sort((x,y)=>val('money',x,'التاريخ').localeCompare(val('money',y,'التاريخ'))).map(r=>['التاريخ','نوع العملية','المبلغ','رقم الإيصال','ملاحظات'].map(l=>val('money',r,l)).filter(Boolean).join(' | ')).join('\n')+'\n\n'+balanceLines(b,true).map(([l,v])=>l+': '+v).join('\n'))}
+b.rows.filter(r=>val('money',r,'نوع العملية')!='رسوم المكتب').sort((x,y)=>val('money',x,'التاريخ').localeCompare(val('money',y,'التاريخ'))).map(r=>['التاريخ','نوع العملية','المبلغ','رقم الإيصال','ملاحظات'].map(l=>l=='المبلغ'?fm(val('money',r,l)):fmNotes(val('money',r,l))).filter(Boolean).join(' | ')).join('\n')+'\n\n'+balanceLines(b,true).map(([l,v])=>l+': '+v).join('\n'))}
 function printAgenda(){const rows=[...document.querySelectorAll('#a .c[onclick]')].map(c=>c.innerText.trim());printText('أجندة الجلسات',rows.join('\n\n')||'لا توجد جلسات')}
 (()=>{const prev=draw;draw=function(){prev();const k=hist.at(-1),a=$('a'),add=h=>a.insertAdjacentHTML('beforeend',h);
 const line=(t,f)=>`<div class="c" ${f?`onclick="${f}"`:''}>${esc(t)}</div>`;
 if(k=='home'){const clients=R('clients'),fill=(title,items)=>{const h=[...a.querySelectorAll('h3')].find(x=>x.textContent==title);if(!h)return;const e=h.nextElementSibling;e.insertAdjacentHTML('afterend',items.join('')||E('لا يوجد'));e.remove()};
-fill('المستحقات المالية',clients.map(c=>[c,balance(c.id)]).filter(([,b])=>b.due>0).map(([c,b])=>line((b.late?'⚠️ متأخر — ':'')+c.v[0]+': '+b.due,`openClient(${Number(c.id)})`)));
+fill('المستحقات المالية',clients.map(c=>[c,balance(c.id)]).filter(([,b])=>b.due>0).map(([c,b])=>line((b.late?'⚠️ متأخر — ':'')+c.v[0]+': '+fm(b.due),`openClient(${Number(c.id)})`)));
 fill('المواعيد القادمة',R('cases').filter(r=>val('cases',r,'ميعاد قانوني')>=day(0)&&val('cases',r,'ميعاد قانوني')<=day(30)).sort((x,y)=>val('cases',x,'ميعاد قانوني').localeCompare(val('cases',y,'ميعاد قانوني'))).map(r=>line(val('cases',r,'ميعاد قانوني')+' — قضية '+r.v[0]+' — '+name(val('cases',r,'الموكل'))+' (المصدر: '+(val('cases',r,'مصدر الميعاد')||'غير مسجل')+')',`openRec('cases',${Number(r.id)})`)));
 const busy=c=>R('tasks').some(r=>val('tasks',r,'العميل')==c.id&&!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة')))||R('sessions').some(r=>val('sessions',r,'العميل')==c.id&&val('sessions',r,'تاريخ الجلسة')>=day(0));
 fill('عملاء يحتاجون متابعة',clients.filter(c=>!busy(c)).map(c=>line(c.v[0]+' — لا توجد مهمة مفتوحة ولا جلسة قادمة',`openClient(${Number(c.id)})`)));
@@ -110,7 +110,7 @@ const GUIDE=[['البداية','الأدمن يضيف المستخدمين من 
 (()=>{const prev=draw;draw=function(){prev();const k=hist.at(-1),a=$('a'),add=h=>a.insertAdjacentHTML('beforeend',h),r=edit&&R(k.replace('+','')).find(x=>x.id==edit);
 if(k=='help'){a.querySelector('.e')?.remove();add(GUIDE.map(([t,x])=>`<div class="c"><b>${t}</b><br>${x}</div>`).join(''))}
 if(k=='money+'){pending=null;a.querySelector('button.p').insertAdjacentHTML('beforebegin','<label>صورة الإيصال<input type="file" accept="image/*,.pdf" onchange="holdReceipt(this)"></label>')}
-if(k=='money')for(const x of R('money').filter(x=>x.att&&(!client||val('money',x,'العميل')==client)))add(`<div class="c">إيصال: ${esc(name(val('money',x,'العميل')))} — ${esc(val('money',x,'المبلغ'))}<br>${attButtons('money',x,x.att[0])}</div>`);
+if(k=='money')for(const x of R('money').filter(x=>x.att&&(!client||val('money',x,'العميل')==client)))add(`<div class="c">إيصال: ${esc(name(val('money',x,'العميل')))} — ${esc(fm(val('money',x,'المبلغ')))}<br>${attButtons('money',x,x.att[0])}</div>`);
 if(k=='visits+'&&r)add(`<button class="p" onclick="visitTask(${Number(r.id)})">إنشاء مهمة من الزيارة</button>`);
 if(k=='tasks+'&&r)add('<h3>التعليقات والمتابعات</h3>'+(r.cm||[]).map(c=>`<div class="c">${esc(c.t)}<br><small>${esc(c.by)} · ${esc(c.at)}</small></div>`).join('')+`<textarea id="cm" rows="2"></textarea><button class="p" onclick="addComment(${Number(r.id)})">إضافة تعليق</button>`);
 if(k=='file')a.querySelector('.g')?.insertAdjacentHTML('beforeend',B('files',S.files.i,S.files.t));
