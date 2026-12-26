@@ -60,7 +60,7 @@ service cloud.firestore {
     match /money/{id} {
       allow read: if can('money:view') && mine();
       allow create: if can('money:add') && valid(id) && newOk('money');
-      allow update: if aclOnly();
+      allow update: if aclOnly() || (admin() && valid(id));
     }
     match /{section}/{id} {
       allow read: if known(section) && can(section + ':view') && mine();

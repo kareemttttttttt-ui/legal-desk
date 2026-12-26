@@ -8,7 +8,7 @@ let plan=null;
 function read(rows){
   const h=rows.findIndex(r=>r.includes('كود الملف')&&r.includes('المبلغ (ج.م)'));
   if(h<0)throw Error('ده مش شيت مصروفات الملفات');
-  const head=rows[h],all=[],dup=[],old=[],seen=new Set(),saved=new Set(R('money').map(r=>r.x&&r.x.k));
+  const head=rows[h],all=[],dup=[],old=[],seen=new Set(),saved=new Set(R('money').concat(window.TRASH?.money||[]).map(r=>r.x&&r.x.k));
   for(const row of rows.slice(h+1)){
     const o={};head.forEach((n,i)=>o[n]=row[i]??'');
     if(!(Number(o['م'])>0))continue;
