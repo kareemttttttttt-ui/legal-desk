@@ -109,7 +109,7 @@ document.head.append(css);
 const step=e=>`<div class="st"><b>${esc(e.n)} • ${esc(e.d||'بدون تاريخ')}</b>${esc(e.t)}</div>`;
 function parse(text){
   let status='';text=String(text).replace(/\n\s*حالة الملف\s*:\s*([^\n]*)\s*$/,(m,s)=>{status=s;return''});
-  const p=text.split(/(?:^|\s)([0-9٠-٩]{1,3})\s*\/\s*بتاريخ\s*/),steps=[];
+  const p=text.split(/(?:^|\s)([0-9٠-٩]{1,3})\s*[\/\-_ـ.)–]+\s*بتاريخ\s*/),steps=[];
   for(let i=1;i<p.length;i+=2){const m=p[i+1].match(/^\(?\s*([0-9٠-٩]{1,4}\/[0-9٠-٩]{1,2}\/[0-9٠-٩]{1,4}|غير مدون)?\s*\)?\s*([\s\S]*)$/);
     steps.push({n:p[i],d:m[1],t:m[2].trim()})}
   const info=[];for(const line of p[0].split('\n')){const m=line.match(/^([^:\n]{2,40}):\s*(.*)$/);
@@ -125,9 +125,18 @@ card=function(k,r){
   if(r.fno)rows.unshift(['رقم الملف',r.fno]);seen.add(String(r.fno));
   for(const[l,v]of info)if(v&&!seen.has(v)&&!/المتابعة|اسم العميل|رقم الملف$|الخدمة المطلوبة/.test(l)){seen.add(v);rows.push([l,v])}
   if(status&&!rows.some(x=>x[0]=='الحالة'))rows.push(['الحالة',status]);
+  /* الخدمة المطلوبة لوحدها، والخطوات المكتوبة معاها تتفصل، والمتكرر يتشال */
+  const key=t=>t.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+  let service='',all=steps;const short=[],had=new Set();
+  const take=text=>{const p=parse(text);if(p.steps.length>all.length)all=p.steps;return p.steps.length?String(text).split(/(?:^|\s)[0-9٠-٩]{1,3}\s*[\/\-_ـ.)–]+\s*بتاريخ/)[0].trim():String(text).trim()};
+  for(const[l,v]of[...rows,...info.filter(x=>key(x[0])=='الخدمه المطلوبه')]){
+    if(key(l)=='الخدمه المطلوبه'){const t=take(v);if(t.length>service.length)service=t;continue}
+    const clean=take(v).replace(/^(رقم المعامله|رقم المعاملة|رقم الملف|العنوان)\s*:\s*/,'').trim();
+    if(!clean||had.has(key(clean)))continue;had.add(key(clean));short.push([l,clean]);
+  }
   const title=[name(r.v[0]),r.v[2]||r.v[1],r.fno?'ملف رقم '+r.fno:''].filter(Boolean).join(' — ');
-  const last=steps.at(-1);
-  return `<div class="c fv" onclick="openRec('files',${r.id})"><h4>${esc(title)}</h4><dl>${rows.map(([l,v])=>`<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${last?`<h3>آخر إجراء</h3>${step(last)}<details onclick="event.stopPropagation()"><summary>📋 سجل المتابعة كامل (${steps.length})</summary>${[...steps].reverse().map(step).join('')}</details>`:''}</div>`;
+  const last=all.at(-1);
+  return `<div class="c fv" onclick="openRec('files',${r.id})"><h4>${esc(title)}</h4><dl>${short.map(([l,v])=>`<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${service?`<h3>الخدمة المطلوبة</h3><div class="st">${esc(service)}</div>`:''}${last?`<h3>آخر إجراء</h3>${step(last)}<details onclick="event.stopPropagation()"><summary>📋 كل الخطوات اللي تمت (${all.length})</summary>${all.map(step).join('')}</details>`:''}</div>`;
 };
 })();
 
