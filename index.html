@@ -66,7 +66,7 @@ S.poa.f=S.poa.f.filter(x=>!x.endsWith(':f'));S.orig.f=S.orig.f.filter(x=>!x.ends
 const LIVE='clients files cases sessions tasks daily visits poa orig docs money'.split(' ');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const R=k=>DB[k]||(DB[k]=[]),val=(k,r,l)=>r.v[S[k].f.findIndex(x=>x.split(':')[0]==l)]||'';
-const name=id=>{const c=R('clients').find(r=>r.id==id);return c?c.v[0]:id};
+const name=id=>{const c=R('clients').find(r=>r.id==id)||window.TRASH?.clients?.find(r=>r.id==id);return c?c.v[0]:+id>1e11?'عميل محذوف':id};
 const isC=l=>l=='العميل'||l=='الموكل';
 let edit=0,client=0,msg='';
 const base=draw,oldGo=go;

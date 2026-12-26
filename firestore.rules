@@ -41,7 +41,8 @@ service cloud.firestore {
     match /approved/{id} {
       allow read: if can('reports:view') && mine();
       allow create: if can('reports:approve') && valid(id) && newOk('approved');
-      allow update: if aclOnly();
+      allow update: if aclOnly() || (admin() && valid(id));
+      allow delete: if admin() && resource.data.get('del', null) != null;
     }
     // الحضور: الوقت لازم يكون وقت السيرفر، ولا تعديل ولا مسح
     match /attendance/{id} {
@@ -61,11 +62,21 @@ service cloud.firestore {
       allow read: if can('money:view') && mine();
       allow create: if can('money:add') && valid(id) && newOk('money');
       allow update: if aclOnly() || (admin() && valid(id));
+      allow delete: if admin() && resource.data.get('del', null) != null;
+    }
+    // ملف العرض: الزميل يشوف بتوعه بس، والمدير يشوف الكل ويرد
+    match /show/{id} {
+      allow read: if admin() || (active() && resource.data.uid == request.auth.uid);
+      allow create: if active() && valid(id) && request.resource.data.uid == request.auth.uid;
+      allow update: if admin();
+      allow delete: if admin() && resource.data.get('del', null) != null;
     }
     match /{section}/{id} {
       allow read: if known(section) && can(section + ':view') && mine();
       allow create: if known(section) && can(section + ':add') && valid(id) && newOk(section);
       allow update: if known(section) && can(section + ':edit') && mine() && valid(id) && keeps(section);
+      // الحذف النهائي: للمدير، وللي في المحذوفات بس
+      allow delete: if known(section) && admin() && resource.data.get('del', null) != null;
     }
   }
 }

@@ -47,7 +47,7 @@ function list(){
   ${part.map((r,i)=>`<tr data-r="${i}" style="cursor:pointer">${COL.map(n=>`<td style="border:1px solid #8886;padding:4px">${esc(String((['المبلغ (ج.م)','مغطى بأمانة','مستحق على العميل'].includes(n)?fm(r.x.row[n]):r.x.row[n])??''))}</td>`).join('')}</tr>`).join('')}</table></div>
   <button id="lp">السابق</button> صفحة ${page+1} من ${Math.max(1,Math.ceil(all.length/50))} <button id="ln">التالي</button>`;
   const on=(i,f)=>box.querySelector(i).onclick=f;
-  on('#lx',()=>{box.remove();box=null;draw()});on('#la',()=>form());
+  window.BULK?.mount(box,'ledger',list);on('#lx',()=>{box.remove();box=null;draw()});on('#la',()=>form());
   on('#lp',()=>{if(page){page--;list()}});on('#ln',()=>{if((page+1)*50<all.length){page++;list()}});
   on('#le',()=>{const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(all.map(r=>r.x.row),{header:COL}),'مصروفات الملفات');XLSX.writeFile(w,'مصروفات-الملفات.xlsx')});
   box.querySelector('#lq').onchange=e=>{q=e.target.value.trim();page=0;list()};

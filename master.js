@@ -156,31 +156,6 @@ function open(s){
 document.addEventListener('mousedown',e=>{const s=e.target.closest?.('select');if(!s||s.multiple||s.disabled||s.options.length<12)return;e.preventDefault();pop?close():open(s)},true);
 })();
 
-/* مسح كل الحسابات مرة واحدة (للمدير)، بيروح سلة المحذوفات ويتسترجع */
-(()=>{
-const trash=()=>((window.TRASH||(window.TRASH={})).money||(window.TRASH.money=[]));
-const prev=draw;
-draw=function(){
-  prev();
-  if(hist.at(-1)!='money'||!window.ME||ME.role!='admin')return;
-  const box=document.createElement('div');box.className='c';
-  const n=R('money').length,back=[...new Map(trash().filter(r=>r.bulk).map(r=>[r.id,r])).values()];
-  const btn=(text,fn)=>{const b=document.createElement('button');b.className='p';b.textContent=text;b.onclick=fn;box.append(b)};
-  if(n)btn('🗑️ مسح كل الحسابات ('+n+')',()=>{
-    if((prompt('هيتمسح '+R('money').length+' بند من الحسابات. للتأكيد اكتب: مسح')||'').trim()!='مسح')return;
-    const all=[...R('money')];
-    all.forEach(r=>{r.del=new Date().toLocaleString('ar-EG');r.bulk=1;if(r.x)r.x={...r.x,k:'del|'+r.x.k}});
-    cloudSync();DB.money=[];trash().push(...all);draw();
-  });
-  if(back.length)btn('↩️ استرجاع اللي اتمسح ('+back.length+')',()=>{
-    if(!confirm('استرجاع '+back.length+' بند؟'))return;
-    back.forEach(r=>{delete r.del;delete r.bulk;if(r.x)r.x={...r.x,k:String(r.x.k).replace(/^(del\|)+/,'')};R('money').push(r)});
-    cloudSync();window.TRASH.money=trash().filter(r=>!back.some(b=>b.id==r.id));draw();
-  });
-  if(box.firstChild)$('a').append(box);
-};
-})();
-
 /* عهدة الموظفين (للمدير): بتتسجل جوه الحسابات، ومصروف الملف بينزل في حساب الملف */
 (()=>{
 let box;
@@ -238,7 +213,7 @@ function show(){
   <label id="cu_ow" hidden>إيه هي الأخرى؟<input id="cu_o"></label><label>رقم الملف (لو المصروف تبع ملف)<input id="cu_f"></label>
   <label>يتحمله<select id="cu_s"><option>من فلوس المكتب ومستحق على العميل</option><option>من فلوس المكتب وتكلفة عليه</option><option>أمانة</option></select></label></div>
   <button class="p" id="cu_ok">حفظ</button></div>${cards.join('')||'<div class="c">لسه مفيش عهد.</div>'}`;
-  XF.mount('custody',box.querySelector('#cu_ok'));
+  XF.mount('custody',box.querySelector('#cu_ok'));window.BULK?.mount(box,'custody',show);
   box.querySelector('#cu_x').onclick=()=>{box.remove();draw()};
   box.querySelector('#cu_t').onchange=e=>box.querySelector('#cu_w').hidden=e.target.value!='spend';
   box.querySelector('#cu_c').onchange=e=>box.querySelector('#cu_ow').hidden=e.target.value!='أخرى';
@@ -322,13 +297,13 @@ draw=function(){
 /* ملف العرض: الزميل يعرض على المدير، والمدير يرد */
 (()=>{
 S.show=P('📤','ملف العرض');
-let items=[],uid=null,stop=null,err='';
+let items=[],binned=[],uid=null,stop=null,err='';
 const col=()=>firebase.firestore().collection('show');
 const admin=()=>window.ME?.role=='admin';
 function listen(){
   const u=firebase.auth().currentUser?.uid;if(!window.ME||!u||u==uid)return;
   if(stop)stop();uid=u;items=[];
-  stop=(admin()?col():col().where('uid','==',u)).onSnapshot(s=>{err='';items=s.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);
+  stop=(admin()?col():col().where('uid','==',u)).onSnapshot(s=>{err='';const all=s.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);items=all.filter(x=>!x.del);binned=all.filter(x=>x.del);
     if(['show','home'].includes(hist.at(-1))&&!document.activeElement?.matches('input,textarea,select'))draw()},
     ()=>{err='ملف العرض محتاج قواعد Firebase الجديدة.';uid=null});
 }
@@ -349,6 +324,7 @@ function page(a){
     $('sh_p').querySelectorAll('[data-p]').forEach(e=>e.oninput=()=>draft.p[e.dataset.p]=e.value);
     $('sh_p').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{draft.p.splice(e.dataset.x,1);rows()})};
   rows();
+  window.BULK?.mount(a,'show',draw,{live:items,binned});
   XF.mount('show',$('sh_ok'));
   $('sh_t').oninput=e=>draft.t=e.target.value;$('sh_f').oninput=e=>draft.f=e.target.value;
   $('sh_add').onclick=()=>{draft.p.push('');rows();$('sh_p').querySelector(`[data-p="${draft.p.length-1}"]`).focus()};
@@ -392,7 +368,7 @@ function show(){
   <div class="c"><b>الإجمالي: ${fmt(total(list))} ج</b>${CATS.map(c=>{const t=total(list.filter(r=>r.x.office.cat==c));return t?`<br>${c}: ${fmt(t)} ج`:''}).join('')}</div>
   ${list.map(r=>`<div class="c">${esc(val('money',r,'التاريخ'))} — <b>${esc(r.x.office.cat)}</b> — ${fmt(num(r))} ج${r.x.office.note?'<br><small>'+esc(r.x.office.note)+'</small>':''}${XF.html(r.x.extra)}<br><button data-id="${r.id}">مسح</button></div>`).join('')}`;
   const q=i=>box.querySelector('#'+i);
-  XF.mount('office',q('of_ok'));
+  XF.mount('office',q('of_ok'));window.BULK?.mount(box,'office',show);
   q('of_x').onclick=()=>{box.remove();draw()};
   q('of_c').onchange=()=>q('of_w').hidden=q('of_c').value!='أخرى';
   q('of_m').onchange=()=>{month=q('of_m').value;show()};
@@ -533,4 +509,72 @@ draw=function(){
 /* كشف الحسابات العام: بنود المحفوظين مابتظهرش، والإجماليات زي ما هي */
 const oldCard=card;
 card=function(k,r){return k=='money'&&hist.at(-1)=='money'&&!client&&gone().has(cidOf(k,r))?'':oldCard(k,r)};
+})();
+
+/* حذف الكل في كل قسم (للمدير): سلة محذوفات ← استرجاع أو حذف نهائي */
+window.BULK=(()=>{
+const col=k=>firebase.firestore().collection(k);
+const SUB={office:r=>r.x?.office,custody:r=>r.x?.cu,ledger:r=>r.x?.row};
+const TITLE={office:'مصروفات المكتب',custody:'عهدة الموظفين',ledger:'مصروفات الملفات',show:'ملف العرض',approved:'التقارير المعتمدة'};
+const title=g=>TITLE[g]||S[g].t;
+const bin=k=>{const t=window.TRASH||(window.TRASH={});return t[k]||(t[k]=[])};
+const fail=()=>alert('لم يتم: تأكد من الإنترنت وإنك نشرت قواعد Firebase الجديدة');
+const sure=text=>(prompt(text+'\nللتأكيد اكتب: مسح')||'').trim()=='مسح';
+const rekey=(r,del)=>{if(r.x?.k)r.x={...r.x,k:(del?'del|':'')+String(r.x.k).replace(/^(del\|)+/,'')}};
+async function commit(list,fn){for(let i=0;i<list.length;i+=200){const b=firebase.firestore().batch();list.slice(i,i+200).forEach(x=>fn(b,x));await b.commit()}}
+function sets(g,extra){
+  if(g=='show')return {k:'show',live:extra.live,binned:extra.binned.filter(r=>r.bulk)};
+  const k=SUB[g]?'money':g,fit=SUB[g]||(()=>true);
+  return {k,live:R(k).filter(fit),binned:[...new Map(bin(k).filter(r=>r.bulk&&fit(r)).map(r=>[r.id,r])).values()]};
+}
+async function wipe(g,extra,redraw){
+  const {k,live}=sets(g,extra);
+  const note=g=='clients'?'\nالملفات والجلسات والحسابات مش هتتمسح.':g=='ledger'||g=='custody'?'\nالبنود دي بتختفي كمان من الحسابات.':'';
+  if(!sure('هيتنقل '+live.length+' بند من «'+title(g)+'» للمحذوفات.'+note))return;
+  const at=new Date().toLocaleString('ar-EG');
+  live.forEach(r=>{r.del=at;r.bulk=1;rekey(r,true)});
+  R('log').push({at,t:'حذف الكل: '+title(g),after:[String(live.length)]});
+  cloudSync();
+  if(k=='show'){try{await commit(live,(b,r)=>b.set(col(k).doc(String(r.id)),JSON.parse(JSON.stringify(r))))}catch(e){fail()}}
+  else{const ids=new Set(live.map(r=>r.id));DB[k]=R(k).filter(r=>!ids.has(r.id));bin(k).push(...live)}
+  redraw();
+}
+async function undo(g,extra,redraw){
+  const {k,binned}=sets(g,extra);
+  if(!confirm('استرجاع '+binned.length+' بند؟'))return;
+  binned.forEach(r=>{delete r.del;delete r.bulk;rekey(r,false)});
+  R('log').push({at:new Date().toLocaleString('ar-EG'),t:'استرجاع الكل: '+title(g),after:[String(binned.length)]});
+  if(k=='show'){cloudSync();try{await commit(binned,(b,r)=>b.set(col(k).doc(String(r.id)),JSON.parse(JSON.stringify(r))))}catch(e){fail()}}
+  else{const ids=new Set(binned.map(r=>r.id));window.TRASH[k]=bin(k).filter(r=>!ids.has(r.id));R(k).push(...binned);cloudSync()}
+  redraw();
+}
+async function purge(g,extra,redraw){
+  const {k,binned}=sets(g,extra);
+  let note='';
+  if(g=='clients'){const ids=new Set(binned.map(r=>r.id)),n=LIVE.filter(s=>s!='clients').reduce((a,s)=>a+R(s).filter(r=>ids.has(r.cid)).length,0);
+    if(n)note='\n⚠️ فيه '+n+' سجل لسه مربوطين بالعملاء دول، هيفضلوا من غير اسم عميل.'}
+  if(!sure('حذف نهائي لـ '+binned.length+' بند من «'+title(g)+'». مالوش رجوع.'+note))return;
+  try{await commit(binned,(b,r)=>b.delete(col(k).doc(String(r.id))))}catch(e){return fail()}
+  const ids=new Set(binned.map(r=>r.id));if(k!='show')window.TRASH[k]=bin(k).filter(r=>!ids.has(r.id));
+  R('log').push({at:new Date().toLocaleString('ar-EG'),t:'حذف نهائي: '+title(g),after:[String(binned.length)]});cloudSync();
+  redraw();
+}
+function mount(parent,g,redraw,extra){
+  parent.querySelector('[data-bulk]')?.remove();
+  if(window.ME?.role!='admin')return;
+  const {live,binned}=sets(g,extra);if(!live.length&&!binned.length)return;
+  const box=document.createElement('div');box.className='c';box.dataset.bulk=g;
+  const btn=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=()=>fn(g,extra,redraw);box.append(b)};
+  if(live.length)btn('🗑️ حذف الكل ('+live.length+')',wipe);
+  if(binned.length){btn('↩️ استرجاع المحذوف ('+binned.length+')',undo);btn('❌ حذف نهائي ('+binned.length+')',purge)}
+  parent.append(box);
+}
+const prev=draw;
+draw=function(){
+  prev();
+  const k=hist.at(-1);if(client)return;
+  if(LIVE.includes(k))mount($('a'),k,draw);
+  if(k=='reports')mount($('a'),'approved',draw);
+};
+return {mount};
 })();
