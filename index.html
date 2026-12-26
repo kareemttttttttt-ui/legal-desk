@@ -343,8 +343,8 @@ a.insertAdjacentHTML('beforeend',`<input id="q" placeholder="اكتب سؤالك
 let hidden=[];try{hidden=JSON.parse(localStorage.getItem('hiddenSec')||'[]')}catch(e){}
 let editing=false;
 window.secEdit=()=>{editing=!editing;draw()};
-window.secToggle=k=>{hidden=hidden.includes(k)?hidden.filter(x=>x!=k):[...hidden,k];try{localStorage.setItem('hiddenSec',JSON.stringify(hidden))}catch(e){}draw()};
-const prev=draw;draw=function(){prev();if(hist.at(-1)!='file')return;const a=$('a'),g=a.querySelector('.g');if(!g)return;
+window.secToggle=k=>{hidden=hidden.includes(k)?hidden.filter(x=>x!=k):[...hidden,k];try{localStorage.setItem('hiddenSec',JSON.stringify(hidden))}catch(e){}if(window.saveHidden){window.HIDDEN=hidden;saveHidden(hidden)}draw()};
+const prev=draw;draw=function(){prev();if(window.HIDDEN)hidden=window.HIDDEN;if(hist.at(-1)!='file')return;const a=$('a'),g=a.querySelector('.g');if(!g)return;
 const keys=[...g.querySelectorAll('button')].map(b=>[b,(b.getAttribute('onclick')||'').match(/go\('(\w+)'\)/)?.[1]]).filter(x=>x[1]&&S[x[1]]);
 keys.forEach(([b,k])=>b.style.display=hidden.includes(k)?'none':'');
 if(hidden.includes('files'))a.querySelectorAll(`h3,button[onclick="go('files+')"],.c[onclick*="'files'"]`).forEach(e=>{if(e.tagName!='H3'||e.textContent.includes('ملفات العميل'))e.style.display='none'});
@@ -413,7 +413,7 @@ window.jrEdit=(i,k,v)=>{draft[i][k]=v};
 window.jrSave=()=>{const text=get()||draft.map(x=>x.done).join('\n');
 R('daily').push({v:S.daily.f.map((f,i)=>i?'':text),by:window.ME?.name||'',d:day(0),entries:draft});
 try{cloudSync()}catch(e){alert('تعذر الحفظ');return}draft=null;jrKeep('');draw();alert('اتحفظت اليومية')};
-const all=()=>R('daily').filter(r=>r.entries).map(r=>({by:r.by,d:r.d,entries:r.entries}));
+const all=()=>R('daily').map(r=>r.entries?{by:r.by,d:r.d,entries:r.entries}:{by:r.by==window.ME?.uid||!r.by?window.ME?.name||'':'موظف',d:stampDay(r),entries:[{done:r.v[0]||''}]});
 const match=j=>(!flt.m||j.d.startsWith(flt.m))&&(!flt.who||j.by==flt.who);
 const rows=()=>all().filter(match).map(j=>({...j,entries:j.entries.filter(x=>!flt.q||norm([j.by,...Object.values(x)].join(' ')).includes(norm(flt.q)))})).filter(j=>j.entries.length).sort((a,b)=>b.d.localeCompare(a.d));
 function arch(){let last='';return rows().map(j=>{const h=j.d==last?'':`<h3>${new Date(j.d+'T12:00').toLocaleDateString('ar-EG',{weekday:'long'})} ${j.d}</h3>`;last=j.d;
@@ -428,4 +428,19 @@ a.querySelector('header').insertAdjacentHTML('afterend',`<h3>📝 يومية ا�
 a.insertAdjacentHTML('beforeend',`<h3>📚 أرشيف يوميات الزملاء</h3><label>الشهر<input type="month" value="${flt.m}" onchange="jrFlt('m',this.value)"></label><label>الزميل<select onchange="jrFlt('who',this.value)"><option value="">الكل</option>${who.map(w=>`<option ${w==flt.who?'selected':''}>${esc(w)}</option>`).join('')}</select></label><input placeholder="بحث بعميل أو مكان" value="${esc(flt.q)}" oninput="jrFlt('q',this.value)"><div id="arch">${arch()}</div><button onclick="jrExcel()">تصدير Excel</button>`)};
 })();
 </script>
+<style>@media screen and (min-width:900px){body.nsm{padding-right:64px}body.nsm nav{width:64px}body.nsm nav button{font-size:0}body.nsm nav button i{font-size:22px}}
+@media screen and (max-width:899px){.sideBtn{display:none}}</style>
+<script>
+/* الوضع الليلي وطي القائمة */
+(()=>{
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+if(get('theme'))document.documentElement.dataset.theme=get('theme');
+if(get('nsm')=='1')document.body.classList.add('nsm');
+window.themeToggle=()=>{const d=document.documentElement,dark=d.dataset.theme?d.dataset.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;d.dataset.theme=dark?'light':'dark';set('theme',d.dataset.theme)};
+window.sideToggle=()=>set('nsm',document.body.classList.toggle('nsm')?'1':'0');
+const prev=draw;draw=function(){prev();const h=$('a').querySelector('header');if(h&&!h.querySelector('.thm'))h.insertAdjacentHTML('beforeend','<span><button class="thm" title="ليلي / نهاري" onclick="themeToggle()">🌓</button> <button class="sideBtn" title="طي القائمة" onclick="sideToggle()">☰</button></span>')};
+draw();
+})();
+</script>
+<script src="brand.js"></script>
 <script>navigator.serviceWorker?.register("sw.js")</script></body></html>

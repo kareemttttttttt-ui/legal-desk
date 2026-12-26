@@ -43,6 +43,9 @@ service cloud.firestore {
       allow create: if can('reports:approve') && valid(id) && newOk('approved');
       allow update: if aclOnly();
     }
+    match /daily/{id} {
+      allow read: if can('daily:view');
+    }
     match /money/{id} {
       allow read: if can('money:view') && mine();
       allow create: if can('money:add') && valid(id) && newOk('money');
