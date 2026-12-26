@@ -587,3 +587,111 @@ draw=function(){
 };
 return {mount};
 })();
+
+/* كود الملف يظهر جنب العميل في القوايم */
+(()=>{const old=card;card=function(k,r){const h=old(k,r);return k=='clients'?h.replace('</b>',()=>'</b><br><small>كود الملف: '+esc(ccode(r.id))+'</small>'):h}})();
+
+/* الحساب المبسط في صفحة العميل (للمدير): ملخص + زرارين + كشف للعميل. بيقرا ويكتب في نفس الحسابات */
+(()=>{
+let off=false,watching=false,box;
+const ref=()=>firebase.firestore().collection('settings').doc('simple');
+const TYPES=['رسوم جهات حكومية','رسوم عامة','انتقالات','تصوير وطباعة','إكرامية','أخرى'];
+const SRC={'على العميل':'من فلوس المكتب ومستحق على العميل','من أمانته':'أمانة','على المكتب':'من فلوس المكتب وتكلفة عليه'};
+const SPENT=['مصروف حكومي','مصروف إداري','رسوم تحمل على العميل (من الأمانة)'];
+const fi=l=>S.money.f.findIndex(f=>f.split(':')[0]==l);
+const num=r=>Number(val('money',r,'المبلغ'))||0, round=n=>Math.round(n*100)/100;
+const client_=()=>R('clients').find(c=>c.id==client);
+const filesOf=id=>[...new Set(R('files').filter(f=>f.fno&&val('files',f,'العميل')==id).map(f=>f.fno))];
+const rowsOf=(id,fno)=>R('money').filter(r=>val('money',r,'العميل')==id&&!r.del&&(!fno||r.fno==fno)).sort((a,b)=>val('money',a,'التاريخ').localeCompare(val('money',b,'التاريخ'))||a.id-b.id);
+function totals(rows){
+  const sum=(...t)=>round(rows.filter(r=>t.includes(val('money',r,'نوع العملية'))).reduce((a,r)=>a+num(r),0));
+  const t={fees:sum('أتعاب متفق عليها'),spent:sum('مصروف حكومي','مصروف إداري'),paid:sum('محصل من العميل'),amana:sum('رسوم أمانة'),used:sum('رسوم تحمل على العميل (من الأمانة)')};
+  t.trust=round(t.amana-t.used);t.need=round(t.fees+t.spent+Math.max(0,-t.trust));t.due=round(t.need-t.paid);return t;
+}
+const tiles=t=>`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${[['المطلوب منه',t.need,'#2f6fb3'],['دفع',t.paid,'#2e8b57'],[t.due<0?'له عندنا':'الباقي عليه',Math.abs(t.due),'#c0392b'],...(t.trust>0?[['باقي في أمانته',t.trust,'#8a6d1d']]:[])]
+  .map(([l,v,c])=>`<div style="flex:1;min-width:120px;border:2px solid ${c};border-radius:12px;padding:8px;text-align:center"><small>${l}</small><br><b style="font-size:20px;color:${c}">${fm(v)}</b></div>`).join('')}</div>`;
+function overlay(html){
+  box?.remove();box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:50;overflow:auto;padding:16px';
+  box.innerHTML='<button type="button" data-x>✕ رجوع</button>'+html;document.body.append(box);
+  box.querySelector('[data-x]').onclick=()=>{box.remove();draw()};
+}
+const opts=a=>a.map(x=>`<option>${esc(x)}</option>`).join('');
+function form(kind){
+  const c=client_(),files=filesOf(c.id);
+  if(kind=='spend'&&!files.length)return alert('اعمل ملف للعميل الأول');
+  const title={get:'💵 استلمت من العميل',spend:'💸 صرفت على الملف',fees:'🤝 الأتعاب المتفق عليها'}[kind];
+  overlay(`<h3>${title} — ${esc(c.v[0])}</h3><div class="c">
+  <label>المبلغ<input id="s_a" type="number" min="0" step="any"></label><label>التاريخ<input id="s_d" type="date" value="${day(0)}"></label>
+  <label>الملف<select id="s_f">${opts(files)}${kind=='spend'?'':'<option value="">من غير ملف</option>'}</select></label>
+  ${kind=='get'?`<label>استلمتها على إنها<select id="s_k"><option>أتعاب</option><option>أمانة للمصاريف</option></select></label>`:''}
+  ${kind=='spend'?`<label>هتتحسب على مين؟<select id="s_k">${opts(Object.keys(SRC))}</select></label><label>نوع المصروف<select id="s_t">${opts(TYPES)}</select></label>`:''}
+  <label>${kind=='spend'?'اتصرف في إيه؟ (العميل هيقراها)':'ملاحظة'}<input id="s_n"></label>
+  <button class="p" id="s_ok">حفظ</button></div>`);
+  const q=i=>box.querySelector('#'+i);
+  XF.mount('simple_'+kind,q('s_ok'));
+  q('s_ok').onclick=()=>{
+    const amt=Number(q('s_a').value),date=q('s_d').value,fno=q('s_f').value,note=q('s_n').value.trim();
+    if(!(amt>0)||!date)return alert('اكتب المبلغ والتاريخ');
+    if(kind=='spend'&&!note)return alert('اكتب اتصرف في إيه');
+    let r;
+    if(kind=='spend'){
+      window.__led.put({'التاريخ':date,'كود الملف':fno,'العميل':c.v[0],'نوع المصروف':q('s_t').value,'البيان':note,'المبلغ (ج.م)':amt,'طريقة الدفع':'نقدي','مصدر السداد':SRC[q('s_k').value]},null);
+      r=R('money').at(-1);r.v[S.money.f.findIndex(f=>isC(f.split(':')[0]))]=String(c.id);
+    }else{
+      r={id:Date.now()*1000+Math.floor(Math.random()*1000),v:S.money.f.map(()=>''),fno};
+      const set=(i,v)=>{if(i>=0)r.v[i]=String(v)};
+      set(S.money.f.findIndex(f=>isC(f.split(':')[0])),c.id);
+      set(fi('نوع العملية'),kind=='fees'?'أتعاب متفق عليها':q('s_k').value=='أتعاب'?'محصل من العميل':'رسوم أمانة');
+      set(fi('المبلغ'),amt);set(fi('التاريخ'),date);set(fi('ملاحظات'),note);R('money').push(r);
+    }
+    const extra=XF.take('simple_'+kind);if(Object.keys(extra).length)r.x={...r.x,extra};
+    cloudSync();box.remove();draw();
+  };
+}
+function statement(fno){
+  const c=client_(),rows=rowsOf(c.id,fno),t=totals(rows);
+  const what=r=>r.x?.row?.['البيان']||val('money',r,'ملاحظات')||'—', kind=r=>val('money',r,'نوع المصروف')||val('money',r,'نوع العملية');
+  const table=(head,list,cells)=>list.length?`<h3>${head}</h3><table style="width:100%;border-collapse:collapse">${list.map(r=>`<tr>${cells(r).map(x=>`<td style="border:1px solid #8888;padding:5px">${esc(String(x))}</td>`).join('')}</tr>`).join('')}</table>`:'';
+  const of=(...types)=>rows.filter(r=>types.includes(val('money',r,'نوع العملية')));
+  const spent=of(...SPENT),paid=of('محصل من العميل','رسوم أمانة'),direct=of('رسوم العميل مباشرة');
+  const lines=[['إجمالي المصروفات',round(t.spent+t.used)],['الأتعاب',t.fees],['دفعت أتعاب ومصروفات',t.paid],...(t.amana?[['دفعت أمانة',t.amana]]:[]),...(t.trust>0?[['الباقي من أمانتك',t.trust]]:[]),[t.due<0?'ليك عندنا':'الباقي عليك',Math.abs(t.due)]];
+  const head=`كشف حساب — ${c.v[0]}${fno?' — ملف '+fno:''}`;
+  const body=`<h3>${esc(head)}</h3><small>حتى ${day(0)}</small>`+
+    table('المصروفات',spent,r=>[val('money',r,'التاريخ'),what(r),kind(r),fm(num(r))])+
+    table('رسوم دفعتها بنفسك',direct,r=>[val('money',r,'التاريخ'),what(r),kind(r),fm(num(r))])+
+    table('المدفوعات',paid,r=>[val('money',r,'التاريخ'),val('money',r,'نوع العملية')=='رسوم أمانة'?'أمانة للمصاريف':'دفعة',val('money',r,'ملاحظات'),fm(num(r))])+
+    `<div class="c">${lines.map(([l,v])=>l+': <b>'+fm(v)+'</b>').join('<br>')}</div>`;
+  overlay(`<label>الملف<select id="s_f"><option value="">كل الملفات</option>${filesOf(c.id).map(f=>`<option ${f==fno?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
+  <button type="button" class="p" id="s_p">🖨️ طباعة / PDF</button><button type="button" id="s_w">واتساب</button>${body}`);
+  box.querySelector('#s_f').onchange=e=>statement(e.target.value);
+  box.querySelector('#s_p').onclick=()=>{
+    document.getElementById('print')?.remove();const p=document.createElement('div');p.id='print';p.dir='rtl';p.innerHTML=body;document.body.append(p);window.print();
+  };
+  box.querySelector('#s_w').onclick=()=>{
+    let phone=val('clients',c,'رقم الهاتف').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
+    if(/^01\d{9}$/.test(phone))phone='2'+phone;
+    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(head+'\n'+lines.map(([l,v])=>l+': '+fm(v)+' ج').join('\n')),'_blank');
+  };
+}
+function watch(){
+  if(watching||!window.ME)return;watching=true;
+  ref().onSnapshot(s=>{const v=!!s.data()?.off;if(v!=off){off=v;if(hist.at(-1)=='file')draw()}},()=>{watching=false});
+}
+const setOff=v=>{off=v;ref().set({off:v}).catch(()=>alert('لم يتم الحفظ'));draw()};
+const prev=draw;
+draw=function(){
+  prev();
+  if(hist.at(-1)!='file'||window.ME?.role!='admin'||!client_())return;
+  watch();
+  const card=document.createElement('div');card.className='c';
+  const btn=(text,fn,cls)=>{const b=document.createElement('button');b.type='button';b.textContent=text;if(cls)b.className=cls;b.onclick=fn;card.append(b)};
+  if(off)btn('↩️ رجّع الحساب المبسط',()=>setOff(false));
+  else{
+    card.innerHTML='<b>💼 الحساب المبسط</b>'+tiles(totals(rowsOf(client)));
+    btn('💵 استلمت من العميل',()=>form('get'),'p');btn('💸 صرفت على الملف',()=>form('spend'),'p');
+    btn('🤝 الأتعاب المتفق عليها',()=>form('fees'));btn('📄 كشف حساب العميل',()=>statement(''));
+    btn('🗑️ مش عاجباني، شيل الميزة',()=>{if(confirm('تشيل الحساب المبسط؟ العمليات اللي سجلتها هتفضل في الحسابات.'))setOff(true)});
+  }
+  $('a').querySelector('header').after(card);
+};
+})();

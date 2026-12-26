@@ -1,7 +1,8 @@
 // المستحقات والتنبيهات والطباعة
 S.money.f.push('تاريخ الاستحقاق:d','نوع المصروف');
 S.docs.f.push('حالة الورقة');
-const ccode=id=>'C-'+Number(id).toString(36).toUpperCase();
+/* كود العميل = أرقام ملفاته زي ما هي في الإكسل */
+const ccode=id=>[...new Set(R('files').filter(f=>f.fno&&val('files',f,'العميل')==id).map(f=>f.fno))].sort((a,b)=>a-b).join('، ')||'لسه مفيش';
 const stampDay=r=>{const d=new Date(r.id>1e14?r.id/1000:r.id);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const isLate=r=>{const d=val('tasks',r,'تاريخ التسليم');return !!d&&d<day(0)&&!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'))};
 function balance(cid){const rows=R('money').filter(r=>val('money',r,'العميل')==cid);
@@ -36,7 +37,7 @@ const busy=c=>R('tasks').some(r=>val('tasks',r,'العميل')==c.id&&!['مكت�
 fill('عملاء يحتاجون متابعة',clients.filter(c=>!busy(c)).map(c=>line(c.v[0]+' — لا توجد مهمة مفتوحة ولا جلسة قادمة',`openClient(${Number(c.id)})`)));
 fill('مستندات ناقصة',R('docs').filter(r=>val('docs',r,'حالة الورقة')=='ناقص').map(r=>line(r.v[0]+' — '+name(val('docs',r,'العميل')),`openRec('docs',${Number(r.id)})`)));
 fill('آخر الأنشطة',R('log').slice(-5).reverse().map(l=>line(l.at+' — '+l.t)))}
-if(k=='file'){const c=R('clients').find(r=>r.id==client);if(c){const top=a.querySelector('.c');top.insertAdjacentHTML('beforeend',`<br><small>كود العميل: ${ccode(c.id)}</small>`);
+if(k=='file'){const c=R('clients').find(r=>r.id==client);if(c){const top=a.querySelector('.c');top.insertAdjacentHTML('beforeend',`<br><b>كود الملف: ${esc(ccode(c.id))}</b>`);
 top.insertAdjacentHTML('afterend',`<div class="c">${balanceLines(balance(c.id)).map(([l,v])=>`${l}: <b>${v}</b>`).join('<br>')}</div>`);
 a.querySelector('.g')?.insertAdjacentHTML('beforeend',B('cases',S.cases.i,S.cases.t))}}
 if(k=='money'&&client){const b=balance(client);a.querySelector('header').insertAdjacentHTML('afterend',`<div class="c"><b>${esc(name(client))}</b><br>${balanceLines(b).map(([l,v])=>`${l}: <b>${v}</b>`).join('<br>')}${b.late?'<br>⚠️ فيه مبلغ متأخر':''}</div>`);add('<button class="p" onclick="printStatement()">طباعة كشف الحساب</button>')}
