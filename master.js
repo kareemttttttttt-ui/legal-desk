@@ -161,3 +161,70 @@ draw=function(){
   if(box.firstChild)$('a').append(box);
 };
 })();
+
+/* عهدة الموظفين (للمدير): بتتسجل جوه الحسابات، ومصروف الملف بينزل في حساب الملف */
+(()=>{
+let box;
+const num=r=>Number(val('money',r,'المبلغ'))||0, fmt=n=>(Math.round(n*100)/100).toLocaleString('en');
+const all=()=>R('money').filter(r=>r.x&&r.x.cu&&!r.del);
+const set=(r,l,v)=>{const i=S.money.f.findIndex(f=>f.split(':')[0]==l);if(i>=0)r.v[i]=String(v)};
+function add(cu,type,amt,date,note){
+  const r={id:Date.now()*1000+Math.floor(Math.random()*1000),v:S.money.f.map(()=>''),x:{cu}};
+  set(r,'نوع العملية',type);set(r,'المبلغ',amt);set(r,'التاريخ',date);set(r,'ملاحظات',note);R('money').push(r);return r;
+}
+function settle(emp,open,bal,carry){
+  if(!confirm('تسوية عهدة '+emp+'؟ الباقي '+fmt(bal)+' ج'+(carry?' هيترحّل':' هيتقفل (اترد أو اتدفع)')))return;
+  const s=add({emp,t:'settle'},'تسوية عهدة',bal,day(0),'تسوية عهدة '+emp);
+  open.forEach(r=>r.x={...r.x,cu:{...r.x.cu,s:s.id}});
+  if(carry&&bal)add({emp,t:'give'},'عهدة موظف',bal,day(0),'رصيد مرحّل — '+emp);
+  cloudSync();show();
+}
+function save(){
+  const q=i=>box.querySelector('#'+i).value.trim();
+  const emp=q('cu_e'),amt=Number(q('cu_a')),date=q('cu_d'),note=q('cu_n'),t=q('cu_t'),code=q('cu_f');
+  if(!emp||!(amt>0)||!date)return alert('اكتب اسم الموظف والمبلغ والتاريخ');
+  if(t=='give')add({emp,t},'عهدة موظف',amt,date,'عهدة '+emp+(note?' — '+note:''));
+  else if(!code)add({emp,t},'مصروف من العهدة',amt,date,emp+(note?' — '+note:''));
+  else{
+    const f=R('files').find(f=>String(f.fno)==code);if(!f)return alert('مفيش ملف برقم '+code);
+    const src=q('cu_s');
+    window.__led.put({'التاريخ':date,'كود الملف':code,'العميل':name(val('files',f,'العميل')),'نوع المصروف':'عهدة موظف','البيان':note,'المبلغ (ج.م)':amt,'طريقة الدفع':'نقدي','مصدر السداد':src,'مين المتحمل':src,'مغطى بأمانة':src=='أمانة'?amt:0,'مستحق على العميل':src.includes('مستحق')?amt:0,'ملاحظات':'من عهدة '+emp},null);
+    const r=R('money').at(-1);r.x={...r.x,cu:{emp,t}};
+  }
+  cloudSync();show();
+}
+function show(){
+  const list=all(),emps=[...new Set([...list.map(r=>r.x.cu.emp),...(window.staff?staff().map(u=>u.name):[])])];
+  const line=r=>`<div style="border-bottom:1px solid var(--line);padding:6px 0">${esc(val('money',r,'التاريخ'))} — <b>${r.x.cu.t=='give'?'+':'−'}${fmt(num(r))} ج</b> ${r.fno?'• ملف '+esc(r.fno):''}<br><small>${esc(r.x.row?r.x.row['البيان']:val('money',r,'ملاحظات'))}</small></div>`;
+  const cards=[...new Set(list.map(r=>r.x.cu.emp))].map((e,i)=>{
+    const mine=list.filter(r=>r.x.cu.emp==e),open=mine.filter(r=>r.x.cu.t!='settle'&&!r.x.cu.s);
+    const sum=t=>open.filter(r=>r.x.cu.t==t).reduce((a,r)=>a+num(r),0),bal=sum('give')-sum('spend');
+    const late=open.some(r=>val('money',r,'التاريخ')<=day(-7)),last=mine.filter(r=>r.x.cu.t=='settle').at(-1);
+    return `<div class="c" data-e="${i}"><h3>${esc(e)}</h3>العهدة: <b>${fmt(sum('give'))}</b> • المصروف: <b>${fmt(sum('spend'))}</b> • الباقي: <b>${fmt(bal)}</b> ج
+    ${late?'<div style="color:#d9534f">⏰ عدى أسبوع، محتاجة تسوية</div>':''}${last?'<br><small>آخر تسوية: '+esc(val('money',last,'التاريخ'))+'</small>':''}
+    <details><summary>التفاصيل (${open.length})</summary>${open.map(line).join('')}</details>
+    ${open.length?'<button class="p" data-s="0">تسوية وقفل</button><button data-s="1">تسوية وترحيل الباقي</button>':''}</div>`});
+  box.innerHTML=`<button id="cu_x">✕ رجوع</button><h3>💼 عهدة الموظفين</h3><div class="c">
+  <label>الحركة<select id="cu_t"><option value="give">تسليم عهدة</option><option value="spend">مصروف من العهدة</option></select></label>
+  <label>الموظف<input id="cu_e" list="cu_l"></label><datalist id="cu_l">${emps.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
+  <label>المبلغ<input id="cu_a" type="number" min="0" step="any"></label><label>التاريخ<input id="cu_d" type="date" value="${day(0)}"></label>
+  <label>البيان<input id="cu_n"></label>
+  <div id="cu_w" hidden><label>رقم الملف (لو المصروف تبع ملف)<input id="cu_f"></label>
+  <label>يتحمله<select id="cu_s"><option>من فلوس المكتب ومستحق على العميل</option><option>من فلوس المكتب وتكلفة عليه</option><option>أمانة</option></select></label></div>
+  <button class="p" id="cu_ok">حفظ</button></div>${cards.join('')||'<div class="c">لسه مفيش عهد.</div>'}`;
+  box.querySelector('#cu_x').onclick=()=>{box.remove();draw()};
+  box.querySelector('#cu_t').onchange=e=>box.querySelector('#cu_w').hidden=e.target.value!='spend';
+  box.querySelector('#cu_ok').onclick=save;
+  [...new Set(list.map(r=>r.x.cu.emp))].forEach((e,i)=>box.querySelectorAll(`[data-e="${i}"] [data-s]`).forEach(b=>b.onclick=()=>{
+    const open=list.filter(r=>r.x.cu.emp==e&&r.x.cu.t!='settle'&&!r.x.cu.s);
+    settle(e,open,open.reduce((a,r)=>a+(r.x.cu.t=='give'?num(r):-num(r)),0),b.dataset.s=='1')}));
+}
+const prev=draw;
+draw=function(){
+  prev();
+  if(hist.at(-1)!='money'||!window.ME||ME.role!='admin')return;
+  const b=document.createElement('button');b.className='p';b.textContent='💼 عهدة الموظفين';
+  b.onclick=()=>{box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:50;overflow:auto;padding:16px';document.body.append(box);show()};
+  $('a').prepend(b);
+};
+})();
