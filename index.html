@@ -270,13 +270,13 @@ hist=['home'];draw();
 })();
 </script>
 <style>
-#rep{display:none}
-@media print{body.pr>*{display:none!important}body.pr{background:#fff!important;margin:0;padding:0;max-width:none}
+#rep{display:none}#a button[onclick*="Q.text"]{display:none}
+@media print{body.pr>#print{display:none!important}body.pr>*{display:none!important}body.pr{background:#fff!important;margin:0;padding:0;max-width:none}
 body.pr>#rep{display:block!important;direction:rtl;color:#111;font:13px/1.7 Tahoma,Arial,sans-serif}
-#rep h1{margin:0;color:#14284b;font-size:22px}#rep .top{border-bottom:3px solid #14284b;padding-bottom:8px}
+#rep h1{margin:0;color:#101B2D;font-size:19px}#rep .top{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:4px double #B99A5B;padding-bottom:10px}#rep h2 span{border-bottom:2px solid #B99A5B;padding:0 24px 4px}#rep .none{color:#687386}#rep .foot{margin-top:24px;border-top:1px solid #B99A5B;text-align:center;color:#687386;font-size:11px}
 #rep h2{text-align:center;font-size:17px;margin:14px 0}#rep h3{color:#14284b;font-size:14px;margin:14px 0 4px;break-after:avoid}
 #rep table{width:100%;border-collapse:collapse}#rep th,#rep td{border:1px solid #bbb;padding:4px 8px;text-align:right}
-#rep th{background:#e9edf5}#rep tr{break-inside:avoid}#rep .sig{margin-top:35px;text-align:left}
+#rep th{background:#101B2D;color:#fff}#rep h3{border-right:4px solid #B99A5B;padding-right:8px}#rep tr:nth-child(odd) td{background:#F7F5F0}#rep tr{break-inside:avoid}#rep .sig{margin-top:35px;text-align:left}
 #rep *{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:14mm}}
 </style>
 <script>
@@ -295,18 +295,23 @@ const rows=a.map(x=>t=='الإجمالي الحالي'?x.split(/:\s*/):x.split('
 return `<table>${h?`<tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>`:''}${rows.map(r=>`<tr>${Array.from({length:n},(_,i)=>i==r.length-1&&r.length<n?`<td colspan="${n-i}">${esc(r[i])}</td>`:i<r.length?`<td>${esc(r[i])}</td>`:'').join('')}</tr>`).join('')}</table>`};
 const pi=S.clients.f.findIndex(f=>/هاتف|تليفون|موبايل/.test(f.split(':')[0]));
 const files=[...new Set(R('files').filter(f=>f.fno&&val('files',f,'العميل')==Q.c).map(f=>f.fno))].join('، ');
-let el=$('rep');if(!el){el=document.createElement('div');el.id='rep';document.body.append(el)}
-el.innerHTML=`<div class="top"><h1>${esc(get('office')||'مكتب المحاماة')}</h1><div>${esc(get('officeInfo'))}</div></div>
-<h2>${esc(title)}</h2>
+const empty=a=>a.length==1&&a[0]=='لا يوجد';
+sheet(title,`
 <table><tr><th>العميل</th><td>${esc(c.v[0])}</td><th>رقم الملف</th><td>${esc(files||'—')}</td></tr>
 <tr><th>الهاتف</th><td>${esc(c.v[pi]||'—')}</td><th>تاريخ الإصدار</th><td>${day(0)}</td></tr>
 <tr><th>الفترة</th><td colspan="3">من ${esc(Q.from)} إلى ${esc(Q.to)}</td></tr></table>
-${secs.map(([t,a])=>`<h3>${esc(t)}</h3>${table(t,a)}`).join('')}
-<div class="sig">التوقيع: ........................</div>`;
+${secs.filter(x=>!empty(x[1])).map(([t,a])=>`<h3>${esc(t)}</h3>${table(t,a)}`).join('')}${secs.some(x=>empty(x[1]))?`<p class="none">لا يوجد ما يذكر في: ${esc(secs.filter(x=>empty(x[1])).map(x=>x[0]).join('، '))}.</p>`:''}
+`)}
+const LOGO=`<svg width="92" height="104" viewBox="0 0 92 104"><path d="M46 2 88 16V56C88 80 68 95 46 102 24 95 4 80 4 56V16Z" fill="#101B2D" stroke="#B99A5B" stroke-width="3"/><g stroke="#B99A5B" stroke-width="2.5" fill="none"><path d="M46 14V44M26 21H66M36 45H56M18 32a8 8 0 0 0 16 0L26 21ZM58 32a8 8 0 0 0 16 0L66 21Z"/></g><text x="46" y="73" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="25" letter-spacing="2" fill="#D2B77C">GPS</text><text x="46" y="85" text-anchor="middle" font-family="Arial" font-size="7" letter-spacing="1.5" fill="#fff">LAW FIRM</text></svg>`;
+function sheet(title,html){document.getElementById('print')?.remove();let el=$('rep');if(!el){el=document.createElement('div');el.id='rep';document.body.append(el)}
+el.innerHTML=`<div class="top"><div><h1>${esc(get('office')||'مؤسسة GPS للاستشارات القانونية')}</h1><div>${esc(get('officeInfo'))}</div><div>info@gps-lawyers.com</div></div>${LOGO}</div><h2><span>${esc(title)}</span></h2>${html}<div class="sig">التوقيع والختم<br><br>........................</div><div class="foot">مستند خاص وسري — ${esc(get('office')||'GPS')}</div>`;
 document.body.classList.add('pr');window.print()}
+function printDoc(title,text){if(title=='تقرير'&&Q.text)return official();
+let h='',rows=[];const flush=()=>{if(rows.length){h+='<table>'+rows.map(r=>'<tr>'+r.map(x=>`<td>${esc(x)}</td>`).join('')+'</tr>').join('')+'</table>';rows=[]}};
+for(let l of String(text).split('\n')){l=l.trim();if(!l)continue;if(l.endsWith(':')&&!l.startsWith('- ')){flush();h+=`<h3>${esc(l.slice(0,-1))}</h3>`}else rows.push(l.replace(/^- /,'').split(' | '))}flush();sheet(title,h)}
 window.official=official;
 addEventListener('afterprint',()=>document.body.classList.remove('pr'));
-const prev=draw;draw=function(){prev();if(hist.at(-1)!='reports'||!Q.text)return;const t=$('a').querySelector('textarea');if(!t)return;
+const prev=draw;draw=function(){prev();window.printText=printDoc;if(hist.at(-1)!='reports'||!Q.text)return;const t=$('a').querySelector('textarea');if(!t)return;
 t.insertAdjacentHTML('afterend',`<label>اسم المكتب<input value="${esc(get('office'))}" oninput="setOffice('office',this.value)"></label><label>العنوان والتليفون<input value="${esc(get('officeInfo'))}" oninput="setOffice('officeInfo',this.value)"></label><button class="p" onclick="official()">📄 تقرير رسمي PDF</button>`)};
 })();
 </script>
