@@ -15,8 +15,13 @@ const cidOf=(k,r)=>{if(k=='clients')return r.id;if(k=='approved')return r.cid??(
 const access=(k,r)=>{r.cid=cidOf(k,r);const c=k!='clients'&&R('clients').find(x=>x.id==r.cid);
 if(me.role=='admin'){let a=c?c.acl||[uid]:r.acl||[uid];if(k=='tasks'){const w=users.find(u=>u.name==val(k,r,'الموظف'));if(w)a=uniq([...a,...withBoss([w.uid])])}r.acl=a}
 else if(!r.acl)r.acl=c?[...c.acl]:uniq([uid,me.manager])};
-window.cloudSync=()=>{for(const k of COLS)for(const r of R(k)){if(!r.id){r.id=Date.now()*1000+Math.floor(Math.random()*1000);if(k=='log')r.dev=navigator.userAgent.slice(0,160)}if(!r.by)r.by=uid;if(k!='log')access(k,r);const j=stable(r);
-if(shadow[k+r.id]!==j){shadow[k+r.id]=j;F.collection(k).doc(String(r.id)).set(JSON.parse(j)).catch(()=>alert('لم يتم الحفظ: تأكد من الصلاحية والإنترنت'))}}};
+window.cloudSync=()=>{const w=[];for(const k of COLS)for(const r of R(k)){if(!r.id){r.id=Date.now()*1000+Math.floor(Math.random()*1000);if(k=='log')r.dev=navigator.userAgent.slice(0,160)}if(!r.by)r.by=uid;if(k!='log')access(k,r);const j=stable(r);
+if(shadow[k+r.id]!==j){shadow[k+r.id]=j;w.push([F.collection(k).doc(String(r.id)),JSON.parse(j)])}}
+const fail=()=>alert('لم يتم الحفظ: تأكد من الصلاحية والإنترنت');
+/* الكميات الكبيرة (الاستيراد) بتتحفظ على دفعات عشان الصفحة ماتهنجش */
+if(w.length<20)w.forEach(([d,x])=>d.set(x).catch(fail));
+else{let i=0,bad=0;const next=()=>{if(i>=w.length){alert(bad?'فيه '+bad+' سجل ماتحفظوش، حدّث الصفحة وأعد الاستيراد':'تم حفظ '+w.length+' سجل ✅');return}
+const part=w.slice(i,i+=200),b=F.batch();part.forEach(([d,x])=>b.set(d,x));b.commit().catch(()=>{bad+=part.length}).finally(()=>setTimeout(next,300))};next()}};
 const refresh=()=>{const k=hist.at(-1);if(!k.endsWith('+')&&!$('sig')&&!['reports','search','users'].includes(k))draw()};
 firebase.auth().onAuthStateChanged(async u=>{stops.forEach(f=>f());stops=[];DB={};shadow={};window.TRASH={};window.ME=null;if(!u)return login();uid=u.uid;
 try{me=(await F.collection('users').doc(uid).get()).data()}catch(e){me=null}
