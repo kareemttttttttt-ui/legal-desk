@@ -136,3 +136,28 @@ function open(s){
 }
 document.addEventListener('mousedown',e=>{const s=e.target.closest?.('select');if(!s||s.multiple||s.disabled||s.options.length<12)return;e.preventDefault();pop?close():open(s)},true);
 })();
+
+/* مسح كل الحسابات مرة واحدة (للمدير)، بيروح سلة المحذوفات ويتسترجع */
+(()=>{
+const trash=()=>((window.TRASH||(window.TRASH={})).money||(window.TRASH.money=[]));
+const prev=draw;
+draw=function(){
+  prev();
+  if(hist.at(-1)!='money'||!window.ME||ME.role!='admin')return;
+  const box=document.createElement('div');box.className='c';
+  const n=R('money').length,back=trash().filter(r=>r.bulk);
+  const btn=(text,fn)=>{const b=document.createElement('button');b.className='p';b.textContent=text;b.onclick=fn;box.append(b)};
+  if(n)btn('🗑️ مسح كل الحسابات ('+n+')',()=>{
+    if((prompt('هيتمسح '+R('money').length+' بند من الحسابات. للتأكيد اكتب: مسح')||'').trim()!='مسح')return;
+    const all=[...R('money')];
+    all.forEach(r=>{r.del=new Date().toLocaleString('ar-EG');r.bulk=1;if(r.x)r.x={...r.x,k:'del|'+r.x.k}});
+    cloudSync();DB.money=[];trash().push(...all);draw();
+  });
+  if(back.length)btn('↩️ استرجاع اللي اتمسح ('+back.length+')',()=>{
+    if(!confirm('استرجاع '+back.length+' بند؟'))return;
+    back.forEach(r=>{delete r.del;delete r.bulk;if(r.x)r.x={...r.x,k:String(r.x.k).replace(/^(del\|)+/,'')};R('money').push(r)});
+    cloudSync();window.TRASH.money=trash().filter(r=>!back.includes(r));draw();
+  });
+  if(box.firstChild)$('a').append(box);
+};
+})();
