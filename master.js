@@ -610,6 +610,30 @@ function totals(rows){
 }
 const tiles=t=>`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${[['المطلوب منه',t.need,'#2f6fb3'],['دفع',t.paid,'#2e8b57'],[t.due<0?'له عندنا':'الباقي عليه',Math.abs(t.due),'#c0392b'],...(t.trust>0?[['باقي في أمانته',t.trust,'#8a6d1d']]:[])]
   .map(([l,v,c])=>`<div style="flex:1;min-width:120px;border:2px solid ${c};border-radius:12px;padding:8px;text-align:center"><small>${l}</small><br><b style="font-size:20px;color:${c}">${fm(v)}</b></div>`).join('')}</div>`;
+/* قراءة تلقائية لكل حركة: استلمنا ولا صرفنا، وعلى حساب مين. العهدة المسلّمة وتسويتها مش صرف */
+const MOVE={'محصل من العميل':['in','دفعة من العميل'],'رسوم أمانة':['in','أمانة للمصاريف'],'مصروف حكومي':['out','على العميل'],'مصروف إداري':['out','على العميل'],
+'رسوم تحمل على العميل (من الأمانة)':['out','من أمانته'],'رسوم المكتب':['out','على المكتب'],'مصروف من العهدة':['out','على المكتب (عهدة)']};
+const moveOf=r=>MOVE[val('money',r,'نوع العملية')];
+const flow=rows=>{const f={in:0,out:0,office:0};for(const r of rows){const m=moveOf(r);if(!m)continue;f[m[0]]+=num(r);if(m[1].startsWith('على المكتب'))f.office+=num(r)}
+  return {in:round(f.in),out:round(f.out),office:round(f.office)}};
+const inOut=(label,f)=>`<div style="margin:6px 0">${label}: <b style="color:#2e8b57">استلمنا ${fm(f.in)}</b> • <b style="color:#c0392b">صرفنا ${fm(f.out)}</b>${f.office?` <small>(منها ${fm(f.office)} على المكتب)</small>`:''}</div>`;
+const line=(r,who)=>{const m=moveOf(r),note=r.x?.row?.['البيان']||r.x?.office?.note||r.x?.office?.cat||val('money',r,'ملاحظات');
+  return `<div style="border-bottom:1px solid var(--line);padding:6px 0">${m[0]=='in'?'🟢 استلمنا':'🔴 صرفنا'} <b>${fm(num(r))}</b> — ${esc(m[1])}<br><small>${esc([val('money',r,'التاريخ'),who?val('money',r,'العميل')&&name(val('money',r,'العميل')):'',r.fno&&'ملف '+r.fno,val('money',r,'نوع المصروف'),note].filter(Boolean).join(' • '))}</small></div>`};
+const moves=(rows,who)=>{const list=rows.filter(moveOf).reverse();return list.length?`<details><summary style="cursor:pointer;padding:8px 0;font-weight:800">📋 الحركة بالتفصيل (${list.length})</summary>${list.slice(0,100).map(r=>line(r,who)).join('')}${list.length>100?'<small>ظاهر آخر 100 حركة</small>':''}</details>`:''};
+function auto(rows,id){
+  const files=filesOf(id);
+  return inOut('من الأول',flow(rows))+(files.length>1?files.map(f=>{const mine=rows.filter(r=>r.fno==f);return mine.length?inOut('ملف '+esc(f),flow(mine)):''}).join(''):'')+moves(rows);
+}
+function office(){
+  const rows=[...R('money')].filter(r=>!r.del).sort((a,b)=>val('money',a,'التاريخ').localeCompare(val('money',b,'التاريخ'))||a.id-b.id);
+  const month=rows.filter(r=>val('money',r,'التاريخ').startsWith(day(0).slice(0,7)));
+  const owe=R('clients').map(c=>[c,totals(rowsOf(c.id)).due]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  const card=document.createElement('div');card.className='c';
+  card.innerHTML='<b>💼 حركة المكتب</b>'+inOut('الشهر ده',flow(month))+inOut('من الأول',flow(rows))+
+    `<details><summary style="cursor:pointer;padding:8px 0;font-weight:800">💰 لينا عند العملاء: ${fm(round(owe.reduce((a,x)=>a+x[1],0)))} ج (${owe.length} عميل)</summary>${owe.map(([c,v])=>`<div data-c="${c.id}" style="cursor:pointer;padding:6px 0;border-bottom:1px solid var(--line)">${esc(c.v[0])}: <b>${fm(v)}</b></div>`).join('')}</details>`+moves(rows,true);
+  card.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>openClient(+e.dataset.c));
+  return card;
+}
 function overlay(html){
   box?.remove();box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:50;overflow:auto;padding:16px';
   box.innerHTML='<button type="button" data-x>✕ رجوع</button>'+html;document.body.append(box);
@@ -675,19 +699,21 @@ function statement(fno){
 }
 function watch(){
   if(watching||!window.ME)return;watching=true;
-  ref().onSnapshot(s=>{const v=!!s.data()?.off;if(v!=off){off=v;if(hist.at(-1)=='file')draw()}},()=>{watching=false});
+  ref().onSnapshot(s=>{const v=!!s.data()?.off;if(v!=off){off=v;if(['file','money'].includes(hist.at(-1)))draw()}},()=>{watching=false});
 }
 const setOff=v=>{off=v;ref().set({off:v}).catch(()=>alert('لم يتم الحفظ'));draw()};
 const prev=draw;
 draw=function(){
   prev();
-  if(hist.at(-1)!='file'||window.ME?.role!='admin'||!client_())return;
+  if(window.ME?.role!='admin')return;
+  if(hist.at(-1)=='money'&&!client){watch();if(!off)$('a').querySelector('header').after(office());return}
+  if(hist.at(-1)!='file'||!client_())return;
   watch();
   const card=document.createElement('div');card.className='c';
   const btn=(text,fn,cls)=>{const b=document.createElement('button');b.type='button';b.textContent=text;if(cls)b.className=cls;b.onclick=fn;card.append(b)};
   if(off)btn('↩️ رجّع الحساب المبسط',()=>setOff(false));
   else{
-    card.innerHTML='<b>💼 الحساب المبسط</b>'+tiles(totals(rowsOf(client)));
+    card.innerHTML='<b>💼 الحساب المبسط</b>'+tiles(totals(rowsOf(client)))+auto(rowsOf(client),client);
     btn('💵 استلمت من العميل',()=>form('get'),'p');btn('💸 صرفت على الملف',()=>form('spend'),'p');
     btn('🤝 الأتعاب المتفق عليها',()=>form('fees'));btn('📄 كشف حساب العميل',()=>statement(''));
     btn('🗑️ مش عاجباني، شيل الميزة',()=>{if(confirm('تشيل الحساب المبسط؟ العمليات اللي سجلتها هتفضل في الحسابات.'))setOff(true)});
