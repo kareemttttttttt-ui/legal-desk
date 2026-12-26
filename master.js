@@ -228,3 +228,165 @@ draw=function(){
   $('a').prepend(b);
 };
 })();
+
+/* استلام وتسليم الأصول: اسم جديد + صور الأصل من أول التسجيل */
+(()=>{
+S.orig.t='استلام وتسليم الأصول';S.orig.add='استلام أصل جديد';
+const MAX=900000;let photos=[],busy=false;
+const thumbs=a=>a.filter(x=>String(x.data).startsWith('data:image/')).map(x=>`<img src="${esc(x.data)}" alt="" style="width:80px;height:80px;object-fit:cover;border-radius:8px;margin:4px">`).join('');
+const prev=draw;
+draw=function(){
+  prev();
+  if(hist.at(-1)!='orig+'||edit)return;
+  photos=[];
+  const box=document.createElement('div');box.className='c';
+  box.innerHTML='<label>📷 صور الأصل (تقدر تختار أكتر من صورة)<input type="file" accept="image/*" multiple></label><div></div>';
+  box.querySelector('input').onchange=async e=>{
+    busy=true;
+    for(const f of e.target.files){const data=await readFile(f);if(!data)continue;
+      if(JSON.stringify(photos).length+data.length>MAX){alert('وصلت لأقصى حجم للصور في السجل الواحد، الباقي ما اتضافش');break}
+      photos.push({name:f.name,data,at:new Date().toLocaleString('ar-EG')})}
+    busy=false;e.target.value='';box.lastChild.innerHTML=thumbs(photos);
+  };
+  const save=$('a').querySelector('button[onclick="say()"]');save?save.before(box):$('a').append(box);
+};
+const oldSay=say;
+say=function(){
+  if(hist.at(-1)!='orig+'||edit)return oldSay();
+  if(busy)return alert('استنى ثانية، الصور لسه بتتجهز');
+  const ids=new Set(R('orig').map(r=>r.id)),add=photos;
+  oldSay();
+  const r=R('orig').find(r=>!ids.has(r.id));
+  if(r&&add.length){r.att=[...(r.att||[]),...add];photos=[];cloudSync();draw()}
+};
+const oldOpen=openRec;
+openRec=(k,id)=>{
+  oldOpen(k,id);if(k!='orig')return;
+  const a=$('a'),h=[...a.querySelectorAll('h3')].find(e=>e.textContent=='المرفقات'),first=a.querySelector('.c');
+  if(!h||!first)return;
+  const part=[h];while(part.at(-1).nextElementSibling)part.push(part.at(-1).nextElementSibling);
+  h.textContent='صور الأصول';first.after(...part);
+};
+const oldMove=move;
+move=function(id){const n=()=>R('orig').find(x=>x.id==id)?.m?.length||0,b=n();oldMove(id);if(n()>b)openRec('orig',id)};
+const oldCard=card;
+card=function(k,r){const html=oldCard(k,r);return k=='orig'&&r.att?.length?html.replace(/<\/div>$/,'<div>'+thumbs(r.att)+'</div></div>'):html};
+})();
+
+/* توزيع العمل لوحده، واليوميات لوحدها */
+(()=>{
+S.dist=P('🗂️','توزيع العمل');
+const prev=draw;
+draw=function(){
+  const k=hist.at(-1);if(k!='daily'&&k!='dist')return prev();
+  if(k=='dist')hist[hist.length-1]='daily';
+  try{prev()}finally{if(k=='dist')hist[hist.length-1]='dist'}
+  const a=$('a');let work=false;
+  for(const e of [...a.children]){
+    if(e.tagName=='HEADER'){if(k=='dist'&&e.querySelector('b'))e.querySelector('b').textContent='🗂️ توزيع العمل';continue}
+    if(e.tagName=='H3'){if(/^(✍️|📋|🗂️)/.test(e.textContent))work=true;else if(/^(📝|📚|⭐)/.test(e.textContent))work=false}
+    if(e.classList.contains('t'))work=false;
+    if(work!=(k=='dist'))e.remove();
+  }
+};
+})();
+
+/* ملف العرض: الزميل يعرض على المدير، والمدير يرد */
+(()=>{
+S.show=P('📤','ملف العرض');
+let items=[],uid=null,stop=null,err='';
+const col=()=>firebase.firestore().collection('show');
+const admin=()=>window.ME?.role=='admin';
+function listen(){
+  const u=firebase.auth().currentUser?.uid;if(!window.ME||!u||u==uid)return;
+  if(stop)stop();uid=u;items=[];
+  stop=(admin()?col():col().where('uid','==',u)).onSnapshot(s=>{err='';items=s.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);
+    if(['show','home'].includes(hist.at(-1))&&!document.activeElement?.matches('input,textarea,select'))draw()},
+    ()=>{err='ملف العرض محتاج قواعد Firebase الجديدة.';uid=null});
+}
+const fail=()=>alert('لم يتم الحفظ: انشر قواعد Firebase الجديدة وتأكد من الإنترنت');
+let draft={t:'',f:'',p:['']};
+const pts=x=>x.items||[{t:x.body||x.title,status:x.status,reply:x.reply,at:x.replyAt}];
+const waiting=x=>pts(x).some(p=>!p.status);
+function page(a){
+  const h=a.querySelector('header');h.querySelector('b').textContent='📤 ملف العرض';
+  [...a.children].forEach(e=>{if(e!=h)e.remove()});
+  const point=(x,i,p,j)=>`<div style="border-top:1px solid var(--line);padding:8px 0"><div style="white-space:pre-wrap"><b>${j+1}.</b> ${esc(p.t)}</div><small>${esc(p.status||'⏳ مستني الرد')}</small>
+  ${p.reply?`<div style="border-right:3px solid #C9A45C;padding-right:10px;white-space:pre-wrap"><b>رد المدير:</b> ${esc(p.reply)}<br><small>${esc(p.at)}</small></div>`:''}
+  ${admin()?`<textarea id="sh_r${i}_${j}" rows="2" placeholder="اكتب ردك على البند"></textarea><button class="p" data-i="${i}" data-j="${j}" data-s="✅ موافق">موافق</button><button data-i="${i}" data-j="${j}" data-s="❌ مرفوض">مرفوض</button><button data-i="${i}" data-j="${j}" data-s="💬 تم الرد">رد بس</button>`:''}</div>`;
+  a.insertAdjacentHTML('beforeend',(err?`<div class="c">⚠️ ${err}</div>`:'')+
+  `<div class="c"><label>الموضوع<input id="sh_t" value="${esc(draft.t)}"></label><label>رقم الملف (اختياري)<input id="sh_f" value="${esc(draft.f)}"></label><div id="sh_p"></div><button id="sh_add">+ إضافة بند</button><button class="p" id="sh_ok">إرسال للمدير</button></div>`+
+  (items.map((x,i)=>`<div class="c"><b>${esc(x.title)}</b><br><small>${esc(x.by)} • ${esc(x.at)}${x.file?' • ملف '+esc(x.file):''}</small>${pts(x).map((p,j)=>point(x,i,p,j)).join('')}</div>`).join('')||'<div class="c">لسه مفيش عروض.</div>'));
+  const rows=()=>{$('sh_p').innerHTML=draft.p.map((v,j)=>`<label>البند ${j+1}<textarea rows="2" data-p="${j}">${esc(v)}</textarea></label>${draft.p.length>1?`<button data-x="${j}">حذف البند ${j+1}</button>`:''}`).join('');
+    $('sh_p').querySelectorAll('[data-p]').forEach(e=>e.oninput=()=>draft.p[e.dataset.p]=e.value);
+    $('sh_p').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{draft.p.splice(e.dataset.x,1);rows()})};
+  rows();
+  $('sh_t').oninput=e=>draft.t=e.target.value;$('sh_f').oninput=e=>draft.f=e.target.value;
+  $('sh_add').onclick=()=>{draft.p.push('');rows();$('sh_p').querySelector(`[data-p="${draft.p.length-1}"]`).focus()};
+  $('sh_ok').onclick=()=>{
+    const title=draft.t.trim(),list=draft.p.map(t=>t.trim()).filter(Boolean);if(!title||!list.length)return alert('اكتب الموضوع وبند واحد على الأقل');
+    const id=Date.now()*1000+Math.floor(Math.random()*1000);
+    col().doc(String(id)).set({id,uid,by:ME.name,title,file:draft.f.trim(),items:list.map(t=>({t})),at:new Date().toLocaleString('ar-EG')}).catch(fail);
+    draft={t:'',f:'',p:['']};document.activeElement.blur();setTimeout(draw,300);
+  };
+  a.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
+    const {i,j,s}=b.dataset,x=items[i],list=pts(x).map(p=>Object.fromEntries(Object.entries(p).filter(e=>e[1]!==undefined)));
+    list[j]={...list[j],status:s,reply:$('sh_r'+i+'_'+j).value.trim()||list[j].reply||'',at:new Date().toLocaleString('ar-EG')};
+    col().doc(String(x.id)).set({...x,items:list}).catch(fail);
+    b.blur();setTimeout(draw,300);
+  });
+}
+const prev=draw;
+draw=function(){
+  prev();listen();if(!window.ME)return;
+  const a=$('a'),k=hist.at(-1);
+  if(k=='show')page(a);
+  if(k=='home'){const n=items.filter(waiting).length;
+    a.querySelector('header').insertAdjacentHTML('afterend',`<button class="p" onclick="go('show')">📤 ملف العرض${admin()&&n?' ('+n+' مستني ردك)':''}</button><button class="p" onclick="go('dist')">🗂️ توزيع العمل</button>`)}
+};
+})();
+
+/* مصروفات المكتب (للمدير): بتتسجل في الحسابات كـ "رسوم المكتب" من غير عميل */
+(()=>{
+const CATS=['صيانة أجهزة','مرافق حكومية','بوفيه','نظافة','أدوات مكتبية','إكرامية','مشتريات','انتقالات','أخرى'];
+let box,month='';
+const num=r=>Number(val('money',r,'المبلغ'))||0, fmt=n=>(Math.round(n*100)/100).toLocaleString('en');
+function show(){
+  const list=R('money').filter(r=>r.x&&r.x.office&&!r.del&&val('money',r,'التاريخ').startsWith(month)).sort((a,b)=>val('money',b,'التاريخ').localeCompare(val('money',a,'التاريخ'))||b.id-a.id);
+  const total=l=>l.reduce((a,r)=>a+num(r),0);
+  box.innerHTML=`<button id="of_x">✕ رجوع</button><h3>🏢 مصروفات المكتب</h3><div class="c">
+  <label>البند<select id="of_c">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label>
+  <label id="of_w" hidden>ملاحظات (إيه هي الأخرى؟)<input id="of_n"></label>
+  <label>المبلغ<input id="of_a" type="number" min="0" step="any"></label><label>التاريخ<input id="of_d" type="date" value="${day(0)}"></label>
+  <button class="p" id="of_ok">حفظ</button></div>
+  <label>الشهر<input id="of_m" type="month" value="${month}"></label>
+  <div class="c"><b>الإجمالي: ${fmt(total(list))} ج</b>${CATS.map(c=>{const t=total(list.filter(r=>r.x.office.cat==c));return t?`<br>${c}: ${fmt(t)} ج`:''}).join('')}</div>
+  ${list.map(r=>`<div class="c">${esc(val('money',r,'التاريخ'))} — <b>${esc(r.x.office.cat)}</b> — ${fmt(num(r))} ج${r.x.office.note?'<br><small>'+esc(r.x.office.note)+'</small>':''}<br><button data-id="${r.id}">مسح</button></div>`).join('')}`;
+  const q=i=>box.querySelector('#'+i);
+  q('of_x').onclick=()=>{box.remove();draw()};
+  q('of_c').onchange=()=>q('of_w').hidden=q('of_c').value!='أخرى';
+  q('of_m').onchange=()=>{month=q('of_m').value;show()};
+  q('of_ok').onclick=()=>{
+    const cat=q('of_c').value,note=cat=='أخرى'?q('of_n').value.trim():'',amt=Number(q('of_a').value),date=q('of_d').value;
+    if(!(amt>0)||!date)return alert('اكتب المبلغ والتاريخ');
+    if(cat=='أخرى'&&!note)return alert('اكتب في الملاحظات إيه هي الأخرى');
+    const r={id:Date.now()*1000+Math.floor(Math.random()*1000),v:S.money.f.map(()=>''),x:{office:{cat,note}}};
+    const set=(l,v)=>{const i=S.money.f.findIndex(f=>f.split(':')[0]==l);if(i>=0)r.v[i]=String(v)};
+    set('نوع العملية','رسوم المكتب');set('المبلغ',amt);set('التاريخ',date);set('نوع المصروف',cat);set('ملاحظات',note);
+    R('money').push(r);cloudSync();month=date.slice(0,7);show();
+  };
+  box.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{
+    if(!confirm('مسح المصروف ده؟'))return;
+    const r=R('money').find(r=>r.id==b.dataset.id);r.del=new Date().toLocaleString('ar-EG');cloudSync();
+    R('money').splice(R('money').indexOf(r),1);((window.TRASH||(window.TRASH={})).money||(TRASH.money=[])).push(r);show();
+  });
+}
+const prev=draw;
+draw=function(){
+  prev();
+  if(!['home','money'].includes(hist.at(-1))||!window.ME||ME.role!='admin')return;
+  const b=document.createElement('button');b.className='p';b.textContent='🏢 مصروفات المكتب';
+  b.onclick=()=>{box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:50;overflow:auto;padding:16px';document.body.append(box);month=day(0).slice(0,7);show()};
+  const h=$('a').querySelector('header');h?h.after(b):$('a').prepend(b);
+};
+})();
