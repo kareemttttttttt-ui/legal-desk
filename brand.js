@@ -1,13 +1,13 @@
 /* هوية Legal Desk: الدخول، لوحة التحكم، القائمة، الملف الشخصي */
 (()=>{
-const DEF={name:'سلطان عزت',title:'المستشار القانوني لمؤسسة GBS للاستشارات القانونية',office:'مؤسسة جي بي إس للاستشارات القانونية — إحدى المؤسسات القانونية التابعة للمستشار / سلطان عزت',phone:'01030809384',email:'info@gps-lawyers.com',address:'8 ح برج دنيا، شارع طه حسين، النزهة الجديدة، هايكستب'};
+const DEF={name:'سلطان عزت',title:'المستشار القانوني لمؤسسة GPS للاستشارات القانونية',office:'مؤسسة جي بي إس للاستشارات القانونية — إحدى المؤسسات القانونية التابعة للمستشار / سلطان عزت',phone:'01030809384',email:'info@gps-lawyers.com',address:'8 ح برج دنيا، شارع طه حسين، النزهة الجديدة، هايكستب'};
 const L={name:'اسم صاحب المكتب',title:'المسمى الوظيفي',office:'اسم المكتب',phone:'التليفون',email:'البريد',address:'العنوان'};
 let P={...DEF},open=false;
 const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));if(!localStorage.getItem('office'))localStorage.setItem('office',P.office);if(!localStorage.getItem('officeInfo'))localStorage.setItem('officeInfo',P.address+' — '+P.phone)}catch(e){}};
 try{P={...DEF,...JSON.parse(localStorage.getItem('profile')||'{}')}}catch(e){}
 /* الأجهزة والإعدادات المحفوظة قبل كده فيها الصيغ القديمة */
 const OLD_OFFICE=['مؤسسة جي بي إس للاستشارات القانونية وأعمال المحاماة','مؤسسة جي بي إس للاستشارات القانونية — إحدى مؤسسات المستشار / سلطان عزت','مؤسسة GPS للاستشارات القانونية'];
-const fresh=()=>{if(OLD_OFFICE.includes(P.office))P.office=DEF.office;if(P.title=='المستشار القانوني المحامي')P.title=DEF.title};
+const fresh=()=>{P.title=String(P.title).replace('GBS','GPS');if(OLD_OFFICE.includes(P.office))P.office=DEF.office;if(P.title=='المستشار القانوني المحامي')P.title=DEF.title};
 fresh();try{if(OLD_OFFICE.includes(localStorage.getItem('office')))localStorage.removeItem('office')}catch(e){}
 const OLD_ADDR='8 ح طه حسين، النزهة الجديدة، مول بيزنس بلس، التسعين الشمالي، القاهرة الجديدة';if(P.address==OLD_ADDR)P.address=DEF.address;try{if((localStorage.getItem('officeInfo')||'').startsWith(OLD_ADDR))localStorage.removeItem('officeInfo')}catch(e){}
 keep();
@@ -79,7 +79,7 @@ body.nsm{padding-right:64px}body.nsm nav button{justify-content:center;padding:9
 @media screen and (min-width:900px) and (max-width:1150px){.org .gbs strong{display:none}.org .nm b{font-size:16px}.org .nm span{font-size:11px}.hero{grid-template-columns:auto 1fr 180px}}`;
 document.head.append(css);
 const leaves=[-1,1].map(d=>[...Array(8)].map((_,i)=>{const t=(25+i*18)*Math.PI/180,x=50+d*43*Math.sin(t),y=50+43*Math.cos(t),r=d*-(25+i*18)+90;return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="7" ry="3" transform="rotate(${r+d*28} ${x.toFixed(1)} ${y.toFixed(1)})"/>`}).join('')).join('');
-const logo=`<svg class="em" viewBox="0 0 100 100" role="img" aria-label="GBS"><g fill="#C9A45C">${leaves}</g><g stroke="#E3C888" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M50 22v52M37 76h26M27 33h46M27 33l-10 20M27 33l10 20M73 33l-10 20M73 33l10 20"/><path d="M16 53q11 12 22 0zM62 53q11 12 22 0z" fill="#C9A45C"/><circle cx="50" cy="20" r="4" fill="#C9A45C"/></g></svg>`;
+const logo=`<img class="em" src="mark.png" alt="GPS" style="object-fit:cover;border-radius:14px">`;
 const art=`<svg class="art" viewBox="0 0 260 180" aria-hidden="true"><g opacity=".35">${[...Array(16)].map((_,i)=>`<rect x="${6+i*16}" y="${18+(i*7)%23}" width="12" height="${120-(i*7)%23}" rx="2" fill="${['#2b3f63','#4a3b2a','#1f3050'][i%3]}"/><rect x="${6+i*16}" y="${42+(i*5)%17}" width="12" height="3" fill="#C9A45C"/>`).join('')}</g><rect y="160" width="260" height="6" fill="#4a3522"/>${[[150,'#132440'],[132,'#4a2e22'],[114,'#1b2c4a']].map(([y,c],i)=>`<g><rect x="${136+i*8}" y="${y}" width="${112-i*12}" height="17" rx="3" fill="${c}"/><path d="M${150+i*8} ${y}v17M${230-i*4} ${y}v17" stroke="#C9A45C" stroke-width="3"/></g>`).join('')}<g stroke="#D9B86C" stroke-width="3.5" fill="none" stroke-linecap="round"><path d="M82 30v124M30 46q52-14 104 0"/><path d="M30 46L10 96M30 46l20 50M134 46l-20 50M134 46l20 50" stroke-width="1.5"/></g><g fill="#D9B86C"><path d="M8 96q22 24 44 0zM112 96q22 24 44 0z"/><ellipse cx="82" cy="157" rx="34" ry="6"/><ellipse cx="82" cy="149" rx="20" ry="5"/><circle cx="82" cy="27" r="8"/><circle cx="82" cy="42" r="6"/></g></svg>`;
 const PATHS={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',clients:'M9 11a4 4 0 100-8 4 4 0 000 8M2 21v-1a6 6 0 0114 0v1M16 4a4 4 0 010 7M18 14a6 6 0 014 6v1',sessions:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 18h2',tasks:'M4 4h16v16H4zM8 12l3 3 5-6',more:'M4 6h16M4 12h16M4 18h16',cases:'M12 3v18M6 21h12M4 7h16M4 7l-3 7a3 3 0 006 0zM20 7l-3 7a3 3 0 006 0z',files:'M3 6h6l2 3h10v11H3z',daily:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4',visits:'M13 3H5v18h8M10 12h11M17 8l4 4-4 4',poa:'M6 3h12v12H6zM9 7h6M9 11h6M9 15l-2 6 5-3 5 3-2-6',orig:'M3 4h18v5H3zM5 9v11h14V9M9 13h6',docs:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7',money:'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6',reports:'M4 20V10M10 20V4M16 20v-7M2 21h20',search:'M11 18a7 7 0 100-14 7 7 0 000 14M16 16l5 5',ai:'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 17v4M17 19h4',users:'M12 12a4 4 0 100-8 4 4 0 000 8M5 21a7 7 0 0114 0',log:'M12 21a9 9 0 100-18 9 9 0 000 18M12 7v5l4 2',settings:'M12 15a3 3 0 100-6 3 3 0 000 6M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3',route:'M6 20a2 2 0 100-4 2 2 0 000 4M18 8a2 2 0 100-4 2 2 0 000 4M8 18h7a3 3 0 000-6H9a3 3 0 010-6h7',help:'M12 21a9 9 0 100-18 9 9 0 000 18M9 9a3 3 0 115 2c-1 1-2 1-2 3M12 17v.5',attend:'M12 22a9 9 0 100-18 9 9 0 000 18M12 8v5l3 3M9 2h6',bell:'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4',out:'M10 4H4v16h6M9 12h12M17 8l4 4-4 4'};
 const ico=k=>`<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[k]||PATHS.docs}"/></svg>`;
@@ -102,7 +102,7 @@ let h=['ح','ن','ث','ر','خ','ج','س'].map(x=>`<small>${x}</small>`).join(''
 for(let i=1;i<=n;i++){const d=ym+String(i).padStart(2,'0');h+=`<span class="${ev.has(d)?'ev':''} ${d==t?'td':''}">${i}</span>`}return `<h3>تقويم المكتب</h3><div class="c cal">${h}</div>`}
 const prev=draw;draw=function(){prev();sync();const a=$('a'),nav=document.querySelector('nav');
 if(nav){nav.querySelector('.sb.top')?.remove();nav.querySelector('.sb.all')?.remove();
-nav.insertAdjacentHTML('afterbegin',`<div class="sb top">${logo}<div class="gbs">GBS</div><div class="lc">Legal Consultancy</div></div>`);
+nav.insertAdjacentHTML('afterbegin',`<div class="sb top">${logo}<div class="gbs">GPS</div><div class="lc">Legal Solutions</div></div>`);
 nav.insertAdjacentHTML('beforeend',`<div class="sb all">${Object.keys(S).filter(k=>S[k].t&&!['home','file','users'].includes(k)&&!nav.querySelector(`[onclick*="'${k}'"]`)).map(k=>`<button onclick="go('${k}')">${esc(S[k].t)}</button>`).join('')}</div>`);
 const now=hist.at(-1).replace('+','');
 nav.querySelector('.sb.out')?.remove();
@@ -116,7 +116,7 @@ head.classList.add('home');
 const tools=document.createElement('div');tools.className='tools';tools.innerHTML=`<button class="bell" title="التنبيهات" onclick="bellTap()">${ico('bell')}${bells.length?`<em>${bells.length}</em>`:''}</button>`;
 head.querySelectorAll('button:not(.bell)').forEach(b=>tools.append(b));
 const [org,sub]=P.office.split(' — ');
-head.insertAdjacentHTML('beforeend',`<div class="appn">${ico('cases')} Legal Desk</div><div class="org"><div class="gbs">${logo}<strong>GBS</strong></div><div class="nm"><b>${esc(org)}</b>${sub?`<span>${esc(sub).replace('/ سلطان عزت','/\u00a0سلطان\u00a0عزت')}</span>`:''}<i>LEGAL CONSULTANCY</i></div></div>`);
+head.insertAdjacentHTML('beforeend',`<div class="appn">${ico('cases')} Legal Desk</div><div class="org"><div class="gbs">${logo}<strong>GPS</strong></div><div class="nm"><b>${esc(org)}</b>${sub?`<span>${esc(sub).replace('/ سلطان عزت','/\u00a0سلطان\u00a0عزت')}</span>`:''}<i>LEGAL CONSULTANCY</i></div></div>`);
 head.append(tools);
 const late=R('tasks').filter(r=>{const d=val('tasks',r,'تاريخ التسليم');return d&&d<day(0)&&!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'))}).length;
 const k=[['القضايا النشطة',R('cases').filter(r=>!/منتهي|مغلق|محفوظ/.test(val('cases',r,'الحالة')||'')).length],['جلسات اليوم',R('sessions').filter(r=>val('sessions',r,'تاريخ الجلسة')==day(0)).length],['مهام متأخرة',late]];

@@ -15,7 +15,7 @@ nav button br{display:none}
 .w>.p,.w div>.p{display:block;width:auto;min-width:220px}
 body>div[style*="fixed"]>*{display:block;width:100%;max-width:420px;margin-left:auto;margin-right:auto}
 }
-</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14263f"><link rel="apple-touch-icon" href="icon.png"><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="firebase-config.js"></script></head><body><div class="w" id="a"></div><nav id="n"></nav>
+</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14263f"><link rel="apple-touch-icon" href="icon.png?v=2"><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="firebase-config.js"></script></head><body><div class="w" id="a"></div><nav id="n"></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const P=(i,t,tabs,add,f,extra)=>({i,t,tabs:tabs&&tabs.split(','),add,f:f&&f.split(','),extra});
@@ -263,7 +263,7 @@ sheet(title,`
 <tr><th>الفترة</th><td colspan="3">من ${esc(Q.from)} إلى ${esc(Q.to)}</td></tr></table>
 ${secs.filter(x=>!empty(x[1])).map(([t,a])=>`<h3>${esc(t)}</h3>${table(t,a)}`).join('')}${secs.some(x=>empty(x[1]))?`<p class="none">لا يوجد ما يذكر في: ${esc(secs.filter(x=>empty(x[1])).map(x=>x[0]).join('، '))}.</p>`:''}
 `)}
-const LOGO=`<svg width="92" height="104" viewBox="0 0 92 104"><path d="M46 2 88 16V56C88 80 68 95 46 102 24 95 4 80 4 56V16Z" fill="#101B2D" stroke="#B99A5B" stroke-width="3"/><g stroke="#B99A5B" stroke-width="2.5" fill="none"><path d="M46 14V44M26 21H66M36 45H56M18 32a8 8 0 0 0 16 0L26 21ZM58 32a8 8 0 0 0 16 0L66 21Z"/></g><text x="46" y="73" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="25" letter-spacing="2" fill="#D2B77C">GPS</text><text x="46" y="85" text-anchor="middle" font-family="Arial" font-size="7" letter-spacing="1.5" fill="#fff">LAW FIRM</text></svg>`;
+const LOGO=`<img src="logo.png" alt="GPS" width="120" height="120">`; new Image().src='logo.png';
 function sheet(title,html){document.getElementById('print')?.remove();let el=$('rep');if(!el){el=document.createElement('div');el.id='rep';document.body.append(el)}
 el.innerHTML=`<div class="top"><div><h1>${esc(get('office')||'مؤسسة جي بي إس للاستشارات القانونية — إحدى مؤسسات المستشار / سلطان عزت')}</h1><div>${esc(get('officeInfo'))}</div><div>info@gps-lawyers.com</div></div>${LOGO}</div><h2><span>${esc(title)}</span></h2>${html}<div class="sig">التوقيع والختم<br><br>........................</div><div class="foot">مستند خاص وسري — ${esc(get('office')||'GPS')}</div>`;
 document.body.classList.add('pr');window.print()}
