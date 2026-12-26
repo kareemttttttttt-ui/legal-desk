@@ -75,3 +75,64 @@ draw=function(){
 };
 window.__master=run;
 })();
+
+/* عرض الملف بشكل منسق (عرض بس، البيانات المحفوظة مابتتغيرش) */
+(()=>{
+const css=document.createElement('style');css.textContent=`
+.fv h4{margin:0 0 10px;font-size:18px;color:#B08A34;border-bottom:1px solid var(--line);padding-bottom:8px}
+.fv dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:0}
+.fv dl div{border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.fv dt{font-size:12px;opacity:.7}.fv dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.fv .st{border-right:3px solid #C9A45C;padding:4px 12px;margin:10px 0;line-height:1.9;white-space:pre-wrap}
+.fv .st b{display:block;color:#B08A34;font-size:13px}
+.fv summary{cursor:pointer;margin-top:12px;font-weight:800;padding:8px 0}`;
+document.head.append(css);
+const step=e=>`<div class="st"><b>${esc(e.n)} • ${esc(e.d||'بدون تاريخ')}</b>${esc(e.t)}</div>`;
+function parse(text){
+  let status='';text=String(text).replace(/\n\s*حالة الملف\s*:\s*([^\n]*)\s*$/,(m,s)=>{status=s;return''});
+  const p=text.split(/(?:^|\s)([0-9٠-٩]{1,3})\s*\/\s*بتاريخ\s*/),steps=[];
+  for(let i=1;i<p.length;i+=2){const m=p[i+1].match(/^\(?\s*([0-9٠-٩]{1,4}\/[0-9٠-٩]{1,2}\/[0-9٠-٩]{1,4}|غير مدون)?\s*\)?\s*([\s\S]*)$/);
+    steps.push({n:p[i],d:m[1],t:m[2].trim()})}
+  const info=[];for(const line of p[0].split('\n')){const m=line.match(/^([^:\n]{2,40}):\s*(.*)$/);
+    if(m)info.push([m[1].trim(),m[2].trim()]);else if(line.trim()){if(info.length)info.at(-1)[1]+=' '+line.trim();else info.push(['ملاحظات',line.trim()])}}
+  return {info,steps,status};
+}
+const old=card;
+card=function(k,r){
+  if(k!='files')return old(k,r);
+  let notes='';const rows=[];
+  S.files.f.forEach((f,i)=>{const l=f.split(':')[0],v=r.v[i];if(!v)return;if(l=='المتابعة')notes=v;else if(l!='العميل')rows.push([l,v])});
+  const {info,steps,status}=parse(notes),seen=new Set(rows.map(x=>String(x[1]).trim()));
+  if(r.fno)rows.unshift(['رقم الملف',r.fno]);seen.add(String(r.fno));
+  for(const[l,v]of info)if(v&&!seen.has(v)&&!/المتابعة|اسم العميل|رقم الملف$|الخدمة المطلوبة/.test(l)){seen.add(v);rows.push([l,v])}
+  if(status&&!rows.some(x=>x[0]=='الحالة'))rows.push(['الحالة',status]);
+  const title=[name(r.v[0]),r.v[2]||r.v[1],r.fno?'ملف رقم '+r.fno:''].filter(Boolean).join(' — ');
+  const last=steps.at(-1);
+  return `<div class="c fv" onclick="openRec('files',${r.id})"><h4>${esc(title)}</h4><dl>${rows.map(([l,v])=>`<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${last?`<h3>آخر إجراء</h3>${step(last)}<details onclick="event.stopPropagation()"><summary>📋 سجل المتابعة كامل (${steps.length})</summary>${[...steps].reverse().map(step).join('')}</details>`:''}</div>`;
+};
+})();
+
+/* أي قايمة طويلة (زي العملاء) تفتح بخانة بحث */
+(()=>{
+const norm=s=>String(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+let pop=null,off=null;
+const close=()=>{if(!pop)return;pop.remove();pop=null;off.abort()};
+function open(s){
+  close();off=new AbortController();const r=s.getBoundingClientRect();
+  const h=Math.min(380,Math.max(innerHeight-r.bottom,r.top)-8),up=innerHeight-r.bottom<r.top&&innerHeight-r.bottom<300;
+  pop=document.createElement('div');
+  pop.style.cssText=`position:fixed;z-index:99;left:${r.left}px;width:${r.width}px;${up?'bottom:'+(innerHeight-r.top+4):'top:'+(r.bottom+4)}px;max-height:${h}px;display:flex;flex-direction:column;background:var(--bg);border:2px solid #C9A45C;border-radius:12px;padding:8px`;
+  pop.innerHTML='<input placeholder="🔍 اكتب للبحث" style="margin:0 0 6px;flex:none"><div style="overflow:auto"></div>';
+  const q=pop.firstChild,list=pop.lastChild;
+  const pick=o=>{s.value=o.value;close();s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}))};
+  const found=()=>[...s.options].filter(o=>!o.disabled&&norm(o.text).includes(norm(q.value)));
+  const show=()=>{list.textContent='';for(const o of found()){const d=document.createElement('div');d.textContent=o.text;
+    d.style.cssText='padding:9px 10px;cursor:pointer;border-bottom:1px solid var(--line)'+(o.selected?';color:#B08A34;font-weight:800':'');
+    d.onclick=()=>pick(o);list.append(d)}if(!list.firstChild)list.textContent='مفيش نتيجة'};
+  q.oninput=show;q.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();const o=found()[0];if(o)pick(o)}if(e.key=='Escape')close()};
+  document.body.append(pop);show();q.focus();
+  addEventListener('mousedown',e=>{if(!pop.contains(e.target)&&e.target!=s)close()},{signal:off.signal});
+  addEventListener('scroll',e=>{if(!pop.contains(e.target))close()},{capture:true,signal:off.signal});
+}
+document.addEventListener('mousedown',e=>{const s=e.target.closest?.('select');if(!s||s.multiple||s.disabled||s.options.length<12)return;e.preventDefault();pop?close():open(s)},true);
+})();
