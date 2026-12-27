@@ -424,6 +424,8 @@ try{cloudSync()}catch(e){alert('تعذر الحفظ');return}jrCancel();alert('�
 
 const review=()=>{const opts=v=>[['','— اربط تلقائي —'],['0','من غير عميل'],...R('clients').map(c=>[String(c.id),c.v[0]])].map(([a,b])=>`<option value="${esc(a)}" ${a==v?'selected':''}>${esc(b)}</option>`).join('');
 return `<h3>راجع قبل الحفظ (${draft.length} بند)</h3>`+draft.map((x,i)=>`<div class="c"><small>${i+1}. ${esc(x.sec||'أعمال')}${x.cid&&x.cid!='0'?' ✅':x.money?' 💰':' ⚠️ '+(x.many?'أكتر من عميل، اختار':'مش متربط بعميل')}</small><textarea rows="2" oninput="jrSet(${i},'text',this.value)">${esc(x.text)}</textarea><label>العميل<select onchange="jrSet(${i},'cid',this.value)">${opts(x.cid||'')}</select></label><button onclick="jrDrop(${i})">🗑️ شيل البند</button></div>`).join('')+'<button class="p" onclick="jrSave()">✅ اعتماد وحفظ</button><button onclick="jrCancel()">إلغاء</button>'};
+window.jrUnlink=(id,i)=>{const r=R('daily').find(r=>r.id==id);if(!r||!confirm('تفك البند ده من العميل؟ هيفضل في اليوميات.'))return;
+const list=r.entries?r.entries.map(x=>({...x})):[{sec:'',text:r.v[0]||'',cid:'',file:'',money:0}];if(!list[i])return;list[i].cid='0';r.entries=list;if(!r.d)r.d=stampDay(r);cloudSync();draw()};
 window.jrFlt=(k,v)=>{flt[k]=v;$('arch').innerHTML=arch()};
 window.jrExcel=()=>{if(typeof allowed=='function'&&!allowed('daily','download'))return deny();
 const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['التاريخ','الموظف','القسم','العميل','رقم الملف','البند'],...rows().flatMap(j=>j.entries.map(x=>[j.d,j.by,x.sec||'',owner(x)?name(owner(x)):'',x.file||'',x.text]))]);wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'اليوميات');XLSX.writeFile(wb,'اليوميات-'+day(0)+'.xlsx')};
@@ -449,8 +451,9 @@ window.jrPrintEval=()=>{const m=em||day(0).slice(0,7);printText('تقييم ال
 const css=document.createElement('style');css.textContent='.jr .jh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:2px solid #B99A5B;padding-bottom:6px}.jr .js{font-weight:700;margin-top:10px;color:#B99A5B}.jr ol{margin:4px 0;padding-inline-start:22px}.jr li{margin:6px 0;line-height:1.8}.jc{width:auto;display:inline-block;padding:1px 10px;margin:0 4px;font-size:12px;border-radius:20px}.jn{opacity:.6}';document.head.append(css);
 
 const prev=draw;draw=function(){prev();const k=hist.at(-1),a=$('a');
-if(k=='file'){const list=all().flatMap(j=>j.entries.filter(x=>owner(x)==client).map(x=>({...x,d:j.d,by:j.by}))).sort((x,y)=>y.d.localeCompare(x.d));
-if(client&&(typeof allowed!='function'||allowed('daily','view')))a.insertAdjacentHTML('beforeend',`<h3>📝 اللي اتعمل للعميل (من اليوميات)</h3>`+(list.map(x=>`<div class="c jr"><div class="jh"><b>${esc(x.by)}</b><small>${long(x.d)}</small></div>${x.sec?`<div class="js">${esc(x.sec)}</div>`:''}<div>${esc(x.text)}</div></div>`).join('')||'<div class="c">لسه مفيش.</div>'));return}
+if(k=='file'){const link=window.CFG?.daily()||{};if(link.mode=='off')return;
+const list=all().filter(j=>!(link.skip||[]).includes(j.by)).flatMap(j=>j.entries.map((x,i)=>({...x,i,id:j.id,d:j.d,by:j.by})).filter(x=>(link.mode=='manual'?x.cid:owner(x))==client)).sort((x,y)=>y.d.localeCompare(x.d));
+if(client&&(typeof allowed!='function'||allowed('daily','view')))a.insertAdjacentHTML('beforeend',`<h3>📝 اللي اتعمل للعميل (من اليوميات)</h3>`+(list.map(x=>`<div class="c jr"><div class="jh"><b>${esc(x.by)}</b><small>${long(x.d)}</small></div>${x.sec?`<div class="js">${esc(x.sec)}</div>`:''}<div>${esc(x.text)}</div>${window.ME?.role=='admin'?`<button onclick="jrUnlink(${Number(x.id)},${Number(x.i)})">✂️ فك من العميل</button>`:''}</div>`).join('')||'<div class="c">لسه مفيش.</div>'));return}
 if(k!='daily')return;
 a.querySelectorAll(`button[onclick="go('daily+')"],.c[onclick*="'daily'"],.e`).forEach(e=>e.remove());
 const who=[...new Set(all().map(j=>j.by))];
@@ -557,5 +560,5 @@ if(k=='attend')a.innerHTML=h.outerHTML+page();
 if(k=='home')h.insertAdjacentHTML('afterend',buttons()+'<button onclick="go(\'attend\')">🕘 الحضور والانصراف</button>')};
 })();
 </script>
-<script src="brand.js"></script><script src="import.js"></script><script src="ledger.js"></script><script src="master.js"></script>
+<script src="brand.js"></script><script src="import.js"></script><script src="ledger.js"></script><script src="master.js"></script><script src="control.js"></script>
 <script>navigator.serviceWorker?.register("sw.js")</script></body></html>

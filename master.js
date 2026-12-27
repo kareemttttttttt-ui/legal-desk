@@ -168,7 +168,6 @@ document.addEventListener('mousedown',e=>{const s=e.target.closest?.('select');i
 /* عهدة الموظفين (للمدير): بتتسجل جوه الحسابات، ومصروف الملف بينزل في حساب الملف */
 (()=>{
 let box;
-const TYPES=['رسوم جهات حكومية','رسوم عامة','انتقالات','تصوير وطباعة','إكرامية','أخرى'];
 const num=r=>Number(val('money',r,'المبلغ'))||0, fmt=n=>(Math.round(n*100)/100).toLocaleString('en');
 const all=()=>R('money').filter(r=>r.x&&r.x.cu&&!r.del);
 const set=(r,l,v)=>{const i=S.money.f.findIndex(f=>f.split(':')[0]==l);if(i>=0)r.v[i]=String(v)};
@@ -218,14 +217,14 @@ function show(){
   <label>الموظف<input id="cu_e" list="cu_l"></label><datalist id="cu_l">${emps.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
   <label>المبلغ<input id="cu_a" type="number" min="0" step="any"></label><label>التاريخ<input id="cu_d" type="date" value="${day(0)}"></label>
   <label>البيان<input id="cu_n"></label>
-  <div id="cu_w" hidden><label>نوع المصروف<select id="cu_c"><option value="">اختار</option>${TYPES.map(c=>`<option>${c}</option>`).join('')}</select></label>
+  <div id="cu_w" hidden><label>نوع المصروف<select id="cu_c"><option value="">اختار</option>${CFG.list('types').map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
   <label id="cu_ow" hidden>إيه هي الأخرى؟<input id="cu_o"></label><label>رقم الملف (لو المصروف تبع ملف)<input id="cu_f"></label>
   <label>يتحمله<select id="cu_s"><option>من فلوس المكتب ومستحق على العميل</option><option>من فلوس المكتب وتكلفة عليه</option><option>أمانة</option></select></label></div>
   <button class="p" id="cu_ok">حفظ</button></div>${cards.join('')||'<div class="c">لسه مفيش عهد.</div>'}`;
   XF.mount('custody',box.querySelector('#cu_ok'));window.BULK?.mount(box,'custody',show);
   box.querySelector('#cu_x').onclick=()=>{box.remove();draw()};
   box.querySelector('#cu_t').onchange=e=>box.querySelector('#cu_w').hidden=e.target.value!='spend';
-  box.querySelector('#cu_c').onchange=e=>box.querySelector('#cu_ow').hidden=e.target.value!='أخرى';
+  box.querySelector('#cu_c').onchange=e=>{box.querySelector('#cu_ow').hidden=e.target.value!='أخرى';const w=CFG.rule(e.target.value);if(w)box.querySelector('#cu_s').value=w.custody};
   box.querySelector('#cu_ok').onclick=save;
   [...new Set(list.map(r=>r.x.cu.emp))].forEach((e,i)=>box.querySelectorAll(`[data-e="${i}"] [data-s]`).forEach(b=>b.onclick=()=>{
     const open=list.filter(r=>r.x.cu.emp==e&&r.x.cu.t!='settle'&&!r.x.cu.s);
@@ -362,19 +361,18 @@ draw=function(){
 
 /* مصروفات المكتب (للمدير): بتتسجل في الحسابات كـ "رسوم المكتب" من غير عميل */
 (()=>{
-const CATS=['صيانة أجهزة','مرافق حكومية','بوفيه','نظافة','أدوات مكتبية','إكرامية','مشتريات','انتقالات','أخرى'];
 let box,month='';
 const num=r=>Number(val('money',r,'المبلغ'))||0, fmt=n=>(Math.round(n*100)/100).toLocaleString('en');
 function show(){
   const list=R('money').filter(r=>r.x&&r.x.office&&!r.del&&val('money',r,'التاريخ').startsWith(month)).sort((a,b)=>val('money',b,'التاريخ').localeCompare(val('money',a,'التاريخ'))||b.id-a.id);
   const total=l=>l.reduce((a,r)=>a+num(r),0);
   box.innerHTML=`<button id="of_x">✕ رجوع</button><h3>🏢 مصروفات المكتب</h3><div class="c">
-  <label>البند<select id="of_c">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label>
+  <label>البند<select id="of_c">${CFG.list('office').map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
   <label id="of_w" hidden>ملاحظات (إيه هي الأخرى؟)<input id="of_n"></label>
   <label>المبلغ<input id="of_a" type="number" min="0" step="any"></label><label>التاريخ<input id="of_d" type="date" value="${day(0)}"></label>
   <button class="p" id="of_ok">حفظ</button></div>
   <label>الشهر<input id="of_m" type="month" value="${month}"></label>
-  <div class="c"><b>الإجمالي: ${fmt(total(list))} ج</b>${CATS.map(c=>{const t=total(list.filter(r=>r.x.office.cat==c));return t?`<br>${c}: ${fmt(t)} ج`:''}).join('')}</div>
+  <div class="c"><b>الإجمالي: ${fmt(total(list))} ج</b>${[...new Set([...CFG.list('office'),...list.map(r=>r.x.office.cat)])].map(c=>{const t=total(list.filter(r=>r.x.office.cat==c));return t?`<br>${c}: ${fmt(t)} ج`:''}).join('')}</div>
   ${list.map(r=>`<div class="c">${esc(val('money',r,'التاريخ'))} — <b>${esc(r.x.office.cat)}</b> — ${fmt(num(r))} ج${r.x.office.note?'<br><small>'+esc(r.x.office.note)+'</small>':''}${XF.html(r.x.extra)}<br><button data-id="${r.id}">مسح</button></div>`).join('')}`;
   const q=i=>box.querySelector('#'+i);
   XF.mount('office',q('of_ok'));window.BULK?.mount(box,'office',show);
@@ -595,7 +593,6 @@ return {mount};
 (()=>{
 let off=false,watching=false,box;
 const ref=()=>firebase.firestore().collection('settings').doc('simple');
-const TYPES=['رسوم جهات حكومية','رسوم عامة','انتقالات','تصوير وطباعة','إكرامية','أخرى'];
 const SRC={'على العميل':'من فلوس المكتب ومستحق على العميل','من أمانته':'أمانة','على المكتب':'من فلوس المكتب وتكلفة عليه'};
 const SPENT=['مصروف حكومي','مصروف إداري','رسوم تحمل على العميل (من الأمانة)'];
 const fi=l=>S.money.f.findIndex(f=>f.split(':')[0]==l);
@@ -648,11 +645,12 @@ function form(kind){
   <label>المبلغ<input id="s_a" type="number" min="0" step="any"></label><label>التاريخ<input id="s_d" type="date" value="${day(0)}"></label>
   <label>الملف<select id="s_f">${opts(files)}${kind=='spend'?'':'<option value="">من غير ملف</option>'}</select></label>
   ${kind=='get'?`<label>استلمتها على إنها<select id="s_k"><option>أتعاب</option><option>أمانة للمصاريف</option></select></label>`:''}
-  ${kind=='spend'?`<label>هتتحسب على مين؟<select id="s_k">${opts(Object.keys(SRC))}</select></label><label>نوع المصروف<select id="s_t">${opts(TYPES)}</select></label>`:''}
+  ${kind=='spend'?`<label>هتتحسب على مين؟<select id="s_k">${opts(Object.keys(SRC))}</select></label><label>نوع المصروف<select id="s_t">${opts(CFG.list('types'))}</select></label>`:''}
   <label>${kind=='spend'?'اتصرف في إيه؟ (العميل هيقراها)':'ملاحظة'}<input id="s_n"></label>
   <button class="p" id="s_ok">حفظ</button></div>`);
   const q=i=>box.querySelector('#'+i);
   XF.mount('simple_'+kind,q('s_ok'));
+  if(kind=='spend'){const link=()=>{const w=CFG.rule(q('s_t').value);if(w)q('s_k').value=w.simple};q('s_t').onchange=link;link()}
   q('s_ok').onclick=()=>{
     const amt=Number(q('s_a').value),date=q('s_d').value,fno=q('s_f').value,note=q('s_n').value.trim();
     if(!(amt>0)||!date)return alert('اكتب المبلغ والتاريخ');
@@ -720,4 +718,256 @@ draw=function(){
   }
   $('a').querySelector('header').after(card);
 };
+})();
+
+/* ترتيب الرئيسية وصفحة العميل: المهم فوق، والباقي تحت عناوين بتتفتح. مفيش حاجة بتتشال */
+(()=>{
+const css=document.createElement('style');css.textContent=`
+.gr{border:1px solid var(--line);border-radius:14px;background:var(--card);margin:10px 0;padding:0 14px}
+.gr>summary{cursor:pointer;font-weight:800;padding:14px 0;font-size:16px}
+.gr[open]{padding-bottom:12px}
+.tl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.tl>button{width:100%!important;min-width:0!important;margin:0}
+#a .hero{padding:12px 16px}#a .hero .av{width:64px;height:80px}#a .hero .tx b{font-size:20px}#a .hero .tx p,#a .hero .art{display:none}
+#a .hero{grid-template-columns:auto 1fr}`;
+document.head.append(css);
+const opened=new Set();
+const el=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
+function group(title,nodes,key){
+  nodes=nodes.filter(Boolean);if(!nodes.length)return null;
+  const d=el('details','gr'),s=el('summary'),id=key||title;s.textContent=title;d.append(s,...nodes);
+  d.open=opened.has(id);d.addEventListener('toggle',()=>d.open?opened.add(id):opened.delete(id));return d;
+}
+const tools=nodes=>{if(!nodes.length)return null;const t=el('div','tl');t.append(...nodes);return t};
+function home(a){
+  const head=a.querySelector(':scope>header'),kids=[...a.children].filter(e=>e!=head);
+  const top=kids.filter(e=>e.matches('.hero,.k')||e.querySelector('#pf_name'));
+  const alerts=kids.filter(e=>e.classList.contains('alert'));
+  const buttons=kids.filter(e=>e.tagName=='BUTTON'),out=buttons.filter(b=>b.textContent.includes('تسجيل الخروج'));
+  const rest=kids.filter(e=>![...top,...alerts,...buttons].includes(e)),sections=[],loose=[];
+  let cur=null;
+  for(const e of rest){
+    if(e.tagName=='H3'){const t=e.textContent;cur=sections.find(x=>x[0]==t);if(!cur){cur=[t,[]];sections.push(cur)}e.remove()}
+    else if(e.classList.contains('g'))sections.push(['📊 أرقام المكتب',[e]]),cur=null;
+    else (cur?cur[1]:loose).push(e);
+  }
+  sections.forEach(x=>{const full=x[1].filter(n=>!/^(لا يوجد|لا يوجد نشاط بعد)$/.test(n.textContent.trim()));const keep=full.length?full:x[1].slice(0,1);x[1].forEach(n=>{if(!keep.includes(n))n.remove()});x[1]=keep});
+  const imports=loose.filter(e=>e.textContent.includes('استيراد'));
+  const count=n=>{const items=n.flatMap(x=>x.classList.contains('c')&&!x.classList.contains('e')&&!x.classList.contains('cal')?[x]:[]);return items.length>1?' ('+items.length+')':''};
+  a.append(...[head,...top,group('🔔 التنبيهات ('+alerts.length+')',alerts,'alerts'),tools(buttons.filter(b=>!out.includes(b))),...loose.filter(e=>!imports.includes(e)),
+    ...sections.map(([t,n])=>group(t+count(n),n,t)),group('📥 استيراد البيانات',imports),...out].filter(Boolean));
+}
+function file(a){
+  const head=a.querySelector(':scope>header'),kids=[...a.children].filter(e=>e!=head);
+  const card=t=>kids.find(e=>e.classList.contains('c')&&e.textContent.trim().startsWith(t));
+  const who=kids.find(e=>e.querySelector(':scope>button[onclick^="openRec(\'clients\'"]'));
+  const simple=kids.find(e=>e.classList.contains('c')&&/^(💼 الحساب المبسط|↩️ رجّع)/.test(e.textContent.trim()));
+  const lines=card('رسوم الأمانة المدفوعة'),sections=kids.find(e=>e.classList.contains('g'));
+  const archived=card('🗄️ العميل ده في الحفظ');
+  const archive=kids.find(e=>e!=archived&&e.classList.contains('c')&&[...e.children].some(b=>b.textContent.includes('حوّله للحفظ')));
+  const panel=kids.find(e=>e.classList.contains('c')&&e.querySelector(':scope>#fn'));
+  const access=[];const h=kids.findIndex(e=>e.tagName=='H3'&&e.textContent.startsWith('من يرى'));
+  if(h>=0)for(let i=h;i<kids.length;i++){const e=kids[i];if(i>h&&!['LABEL','BR','BUTTON'].includes(e.tagName))break;access.push(e);if(e.tagName=='BUTTON')break}
+  const account=[],extra=[];
+  const button=t=>kids.find(e=>e.tagName=='BUTTON'&&e.textContent.includes(t));
+  const edit=button('حذف أو إرجاع أقسام'),remove=button('حذف العميل');
+  if(simple){
+    for(const d of [...simple.children])if(d.tagName=='DETAILS'||(d.tagName=='DIV'&&d.textContent.includes('استلمنا')))account.push(d);
+    const b=[...simple.children].filter(e=>e.tagName=='BUTTON');
+    extra.push(...b.filter(x=>x.textContent.includes('شيل الميزة')));
+    const main=b.filter(x=>!extra.includes(x));if(main.length)simple.append(tools(main));
+  }
+  if(lines)account.push(lines);
+  const moved=[who,simple,lines,sections,archived,archive,panel,edit,remove,...access];
+  a.append(...[head,archived,who,simple,...kids.filter(e=>!moved.includes(e)),group('🧾 تفاصيل الحساب',account),group('📁 أقسام العميل',[sections,edit]),
+    group('⚙️ إعدادات العميل',[archive,...extra,...access,panel,remove])].filter(Boolean));
+}
+const prev=draw;
+draw=function(){prev();const k=hist.at(-1),a=$('a');if(k=='home')home(a);if(k=='file'&&client)file(a)};
+window.bellTap=()=>{if(hist.at(-1)!='home')return go('home');const g=document.querySelector('.alert')?.closest('details');
+  if(!g)return alert('مفيش تنبيهات دلوقتي');g.open=true;g.scrollIntoView({behavior:'smooth'})};
+draw();
+})();
+
+/* صفحة الحسابات منظمة: كل مبلغ في خانة واحدة بس (عرض بس، البيانات زي ما هي) */
+(()=>{
+const css=document.createElement('style');css.textContent=`
+.ac-t{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:8px 0}
+.ac-t>button{width:100%;margin:0;min-width:0}.ac-t>button.on{background:#C9A45C;color:#0B1A36;font-weight:800}
+.ac-b{cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ac-r{display:flex;justify-content:space-between;gap:10px}.ac-r>b{white-space:nowrap;font-size:17px}`;
+document.head.append(css);
+let tab='all',q='',more=50;
+const type=r=>val('money',r,'نوع العملية'), num=r=>Number(val('money',r,'المبلغ'))||0;
+const sum=(l,...t)=>Math.round(l.filter(r=>!t.length||t.includes(type(r))).reduce((a,r)=>a+num(r),0)*100)/100;
+const CLIENT=['أتعاب متفق عليها','محصل من العميل','رسوم أمانة'];
+/* القاعدة: كل عملية ليها مكان واحد */
+function where(r){
+  if(r.x?.cu&&!r.x.row)return 'custody';
+  if(CLIENT.includes(type(r)))return 'client';
+  if(type(r)=='رسوم المكتب'&&!r.x?.row)return 'office';
+  return 'files';
+}
+const WHO={'مصروف حكومي':'على العميل','مصروف إداري':'على العميل','رسوم تحمل على العميل (من الأمانة)':'من أمانة العميل','رسوم العميل مباشرة':'العميل دفعها بنفسه','رسوم المكتب':'على المكتب'};
+const TABS={
+  all:['📊 الملخص'],
+  client:['🟢 من العملاء','الأتعاب المتفق عليها، والفلوس اللي استلمناها من العملاء.'],
+  files:['📒 على الملفات','أي مصروف اتصرف على ملف، ومكتوب جنبه هيتحسب على مين.'],
+  office:['🏢 المكتب','مصاريف المكتب نفسه. مابتتحسبش على أي عميل.'],
+  custody:['💼 العهدة','فلوس سلمناها للموظفين وتسويتها، واللي اتصرف منها من غير ملف.']
+};
+function totals(k,l){
+  if(k=='client')return [['استلمنا',sum(l,'محصل من العميل','رسوم أمانة')],['منها أمانة',sum(l,'رسوم أمانة')],['أتعاب متفق عليها (لسه مش فلوس)',sum(l,'أتعاب متفق عليها')]];
+  if(k=='files')return [['الإجمالي',sum(l)],['على العملاء',sum(l,'مصروف حكومي','مصروف إداري')],['من الأمانة',sum(l,'رسوم تحمل على العميل (من الأمانة)')],['على المكتب',sum(l,'رسوم المكتب')],['دفعها العميل',sum(l,'رسوم العميل مباشرة')]];
+  if(k=='office')return [['الإجمالي',sum(l)]];
+  return [['سلمنا عهد',sum(l,'عهدة موظف')],['اتصرف منها من غير ملف',sum(l,'مصروف من العهدة')]];
+}
+const line=a=>a.filter((x,i)=>!i||x[1]).map(([t,v])=>`${t}: <b>${fm(v)}</b>`).join(' • ');
+function row(r){
+  const k=where(r),cid=val('money',r,'العميل'),t=type(r);
+  const title=k=='office'?r.x?.office?.cat||val('money',r,'نوع المصروف')||'مصروف مكتب':k=='custody'?t+' — '+(r.x.cu.emp||''):name(cid)||'بدون عميل';
+  const who=k=='client'?t:k=='files'?(WHO[t]||t)+(r.x?.cu?' • من عهدة '+r.x.cu.emp:''):'';
+  const note=r.x?.row?.['البيان']??r.x?.office?.note??val('money',r,'ملاحظات');
+  const got=t=='محصل من العميل'||t=='رسوم أمانة';
+  return `<div class="c"><div class="ac-r"><span><b>${esc(title)}</b>${r.fno?' • ملف '+esc(r.fno):''}</span><b style="color:${got?'#2e8b57':k=='files'||k=='office'?'#c0392b':'inherit'}">${fm(num(r))} ج</b></div>
+  <small>${esc([val('money',r,'التاريخ'),who,val('money',r,'نوع المصروف'),note].filter(Boolean).join(' • '))}</small>${XF.html(r.x?.extra)}${r.att?.length?'<br>'+attButtons('money',r,r.att[0]):''}</div>`;
+}
+function page(a){
+  const header=a.querySelector(':scope>header'),kids=[...a.children].filter(e=>e!=header);
+  const button=t=>kids.find(e=>e.tagName=='BUTTON'&&e.textContent.includes(t));
+  const holds=t=>kids.find(e=>e.tagName=='DIV'&&e.textContent.trim().startsWith(t));
+  const add=button('عملية مالية'),ledger=button('مصروفات الملفات'),office=button('مصروفات المكتب'),custody=button('عهدة الموظفين'),excel=button('Excel');
+  const imp=holds('📥 استيراد مصروفات'),moving=holds('💼 حركة المكتب'),bulk=kids.find(e=>e.dataset.bulk),warn=holds('⚠️');
+  const all=R('money').filter(r=>!r.del).sort((x,y)=>val('money',y,'التاريخ').localeCompare(val('money',x,'التاريخ'))||y.id-x.id);
+  const of=k=>all.filter(r=>where(r)==k);
+  const el=(html,cls)=>{const d=document.createElement('div');if(cls)d.className=cls;d.innerHTML=html;return d};
+  const tabs=el('','ac-t');
+  for(const k in TABS){const b=document.createElement('button');b.type='button';b.textContent=TABS[k][0];if(k==tab)b.className='on';b.onclick=()=>{tab=k;q='';more=50;draw()};tabs.append(b)}
+  const out=[header,tabs,warn];
+  if(tab=='all'){
+    for(const k of ['client','files','office','custody']){const l=of(k);const c=el(`<b>${TABS[k][0]}</b><span>${line(totals(k,l).slice(0,2))}</span>`,'c ac-b');c.onclick=()=>{tab=k;q='';more=50;draw()};out.push(c)}
+    out.push(moving);
+    const tools=document.createElement('details');tools.className='gr';tools.innerHTML='<summary>⚙️ أدوات</summary>';tools.append(...[excel,bulk].filter(Boolean));out.push(tools);
+  }else{
+    const l=of(tab);
+    out.push(el(`<small>${TABS[tab][1]}</small><br>${line(totals(tab,l))}`,'c'),{client:add,files:ledger,office,custody}[tab]);
+    if(tab=='files'&&imp){const d=document.createElement('details');d.className='gr';d.innerHTML='<summary>📥 استيراد من إكسل</summary>';d.append(imp);if(imp.textContent.includes('هيتسجل'))d.open=true;out.push(d)}
+    const search=document.createElement('input');search.placeholder='🔍 ابحث بالاسم أو رقم الملف أو البيان';search.value=q;
+    const list=el('');
+    const show=()=>{const found=l.map(r=>[r,row(r)]).filter(([,h])=>!q||h.replace(/<[^>]+>/g,' ').includes(q));
+      list.innerHTML=found.slice(0,more).map(x=>x[1]).join('')||'<div class="c">مفيش حاجة هنا.</div>';
+      if(found.length>more){const b=document.createElement('button');b.type='button';b.textContent='عرض المزيد ('+(found.length-more)+')';b.onclick=()=>{more+=50;show()};list.append(b)}};
+    search.oninput=()=>{q=search.value.trim();more=50;show()};show();out.push(search,list);
+  }
+  a.replaceChildren(...out.filter(Boolean));
+}
+const prev=draw;
+draw=function(){prev();if(hist.at(-1)=='money'&&!client)page($('a'))};
+})();
+
+/* لوحة التحكم (للمدير): القوايم، الأقسام، الخانات، وربط نوع المصروف باللي بيتحمله */
+window.CFG=(()=>{
+const DEF={types:['رسوم جهات حكومية','رسوم عامة','انتقالات','تصوير وطباعة','إكرامية','أخرى'],
+  office:['صيانة أجهزة','مرافق حكومية','بوفيه','نظافة','أدوات مكتبية','إكرامية','مشتريات','انتقالات','أخرى'],status:[...S.files.tabs]};
+const LISTS={types:'أنواع المصروف (العهدة والصرف على الملفات)',office:'بنود مصروفات المكتب',status:'حالات الملف'};
+/* نفس الاختيار بصيغته في شاشة "صرفت على الملف" وفي شاشة العهدة */
+const WHO={client:{label:'على العميل',simple:'على العميل',custody:'من فلوس المكتب ومستحق على العميل'},
+  trust:{label:'من أمانته',simple:'من أمانته',custody:'أمانة'},office:{label:'على المكتب',simple:'على المكتب',custody:'من فلوس المكتب وتكلفة عليه'}};
+S.panel=P('🎛️','لوحة التحكم');
+const names={};for(const k in S)names[k]=S[k].t;
+let cfg={},fields={},watching=false,open='',section='clients';
+const list=k=>cfg[k]?.length?cfg[k]:DEF[k];
+const doc=id=>firebase.firestore().collection('settings').doc(id);
+function apply(){for(const k in S)if(names[k]!==undefined)S[k].t=cfg.names?.[k]||names[k];S.files.tabs=list('status')}
+function save(patch){cfg={...cfg,...patch};apply();doc('panel').set(cfg).catch(()=>alert('لم يتم الحفظ: تأكد من الإنترنت'));draw()}
+function watch(){
+  if(watching||!window.ME)return;watching=true;
+  const redraw=()=>{if(!hist.at(-1).endsWith('+')&&!document.activeElement?.matches('input,textarea,select'))draw()};
+  doc('panel').onSnapshot(s=>{cfg=s.data()||{};apply();redraw()},()=>{watching=false});
+  doc('fields').onSnapshot(s=>{fields=s.data()?.custom||{};if(hist.at(-1)=='panel')redraw()},()=>{});
+}
+const el=(tag,text,fn)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(fn){e.type='button';e.onclick=fn}return e};
+const row=(label,...buttons)=>{const d=el('div');d.style.cssText='display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0';
+  const t=el('span',label);t.style.flex='1';d.append(t,...buttons);return d};
+const ask=(text,old)=>(prompt(text,old||'')||'').replace(/[<>&"'`\\]/g,'').trim();
+function group(id,title,nodes){const d=el('details');d.className='gr';d.open=open==id;d.append(el('summary',title),...nodes);
+  d.addEventListener('toggle',()=>{if(d.open)open=id;else if(open==id)open=''});return d}
+function editList(k){
+  const items=list(k),set=a=>save({[k]:a});
+  const used=v=>k=='status'&&R('files').some(f=>val('files',f,'الحالة')==v);
+  const nodes=items.map((v,i)=>{
+    if(v=='أخرى'||(k=='status'&&DEF.status.includes(v)))return row(v+' (أساسي)');
+    return row(v,el('button','✏️',()=>{if(used(v))return alert('فيه ملفات على الحالة دي، غيّر حالتها الأول');const n=ask('الاسم الجديد',v);if(n&&!items.includes(n))set(items.map((x,j)=>j==i?n:x))}),
+      el('button','🗑️',()=>{if(used(v))return alert('فيه ملفات على الحالة دي');if(confirm('تشيل «'+v+'» من القايمة؟ القديم هيفضل زي ما هو.'))set(items.filter((_,j)=>j!=i))}))});
+  nodes.push(el('button','+ إضافة اختيار',()=>{const n=ask('اسم الاختيار الجديد');if(n&&!items.includes(n))set([...items.filter(x=>x!='أخرى'),n,...items.filter(x=>x=='أخرى')])}));
+  return nodes;
+}
+function links(){
+  const note=el('small','لما تختار نوع المصروف، البرنامج يحدد لوحده مين يتحمله (وتقدر تغيره وقتها).');
+  return [note,...list('types').map(t=>{const d=el('label',t),s=el('select');
+    s.append(new Option('من غير ربط',''),...Object.entries(WHO).map(([v,w])=>new Option(w.label,v)));s.value=cfg.rules?.[t]||'';
+    s.onchange=()=>{s.blur();save({rules:{...cfg.rules,[t]:s.value}})};d.append(s);return d})];
+}
+function sections(){
+  const hidden=window.HIDDEN||[];
+  return Object.keys(names).filter(k=>names[k]&&!['home','file','panel','settings','users'].includes(k)).map(k=>row(S[k].t,
+    el('button','✏️ الاسم',()=>{const n=ask('اسم القسم (سيبه فاضي يرجع للأصلي)',S[k].t);save({names:{...cfg.names,[k]:n}})}),
+    el('button',hidden.includes(k)?'👁️ إظهار':'🙈 إخفاء',()=>{const next=hidden.includes(k)?hidden.filter(x=>x!=k):[...hidden,k];window.HIDDEN=next;window.saveHidden?.(next);draw()})));
+}
+function fieldEditor(){
+  const pick=el('label','القسم'),s=el('select');s.append(...LIVE.map(k=>new Option(S[k].t,k)));s.value=section;s.onchange=()=>{section=s.value;s.blur();draw()};pick.append(s);
+  const mine=(fields[section]||[]).map((f,i)=>row(f.n+(f.off?' (مخفية)':''),el('button',f.off?'إظهار':'إخفاء',()=>window.toggleField(section,i))));
+  const name=el('input');name.id='fn';name.placeholder='اسم الخانة الجديدة';
+  const kind=el('select');kind.id='ft';kind.append(new Option('كلام أو رقم','t'),new Option('تاريخ','d'),new Option('ملاحظة طويلة','a'));
+  return [pick,...mine,name,kind,el('button','+ إضافة الخانة',()=>{name.blur();window.addField(section)})];
+}
+/* أقسام ينفع سجلاتها تظهر جوه صفحة العميل */
+const LINKABLE=['cases','sessions','tasks','visits','docs','poa','orig'];
+const check=(label,on,change)=>{const l=el('label'),c=el('input');c.type='checkbox';c.checked=on;c.style.width='auto';c.onchange=()=>{c.blur();change(c.checked)};l.style.display='block';l.append(c,' '+label);return l};
+const flip=(a,v,on)=>on?[...new Set([...a,v])]:a.filter(x=>x!=v);
+function dailyLinks(){
+  const d=cfg.daily||{},set=x=>save({daily:{...d,...x}});
+  const pick=el('label','يوميات الزملاء تتضاف على العميل إزاي؟'),s=el('select');
+  s.append(new Option('تلقائي: من اسم العميل أو رقم الملف','auto'),new Option('بس البنود اللي اتحدد لها عميل وقت الحفظ','manual'),new Option('ماتتضافش على العميل','off'));
+  s.value=d.mode||'auto';s.onchange=()=>{s.blur();set({mode:s.value})};pick.append(s);
+  const who=[...new Set([...(window.staff?window.staff().map(u=>u.name):[]),...R('daily').map(r=>r.by&&r.entries?r.by:''),...(d.skip||[])])].filter(Boolean);
+  return [pick,el('small','يوميات مين تظهر عند العملاء؟'),...who.map(w=>check(w,!(d.skip||[]).includes(w),on=>set({skip:flip(d.skip||[],w,!on)}))),
+    el('small','ولو بند اتربط غلط، افتح العميل ودوس "فك من العميل".')];
+}
+function clientLinks(){
+  return [el('small','علّم على القسم اللي عايز سجلاته تظهر على طول جوه صفحة العميل:'),...LINKABLE.map(k=>check(S[k].t,(cfg.show||[]).includes(k),on=>save({show:flip(cfg.show||[],k,on)})))];
+}
+function linked(a){
+  const first=a.querySelector(':scope>details.gr');
+  for(const k of cfg.show||[]){
+    const rows=R(k).filter(r=>S[k].f.some((f,i)=>isC(f.split(':')[0])&&r.v[i]==client));if(!rows.length)continue;
+    const d=el('div');d.innerHTML='<h3>'+esc(S[k].t)+' ('+rows.length+')</h3>'+rows.map(r=>card(k,r)).join('');a.insertBefore(d,first);
+  }
+}
+function page(a){
+  const header=a.querySelector(':scope>header');header.querySelector('b').textContent='🎛️ '+S.panel.t;
+  if(window.ME?.role!='admin')return a.replaceChildren(header,el('div','للمدير بس.'));
+  a.replaceChildren(header,
+    ...Object.keys(LISTS).map(k=>group(k,'📋 '+LISTS[k],editList(k))),
+    group('links','🔗 الربط: مين يتحمل المصروف',links()),
+    group('daily','📝 ربط اليوميات بالعميل',dailyLinks()),
+    group('client','👤 ربط الأقسام بصفحة العميل',clientLinks()),
+    group('sections','🗂️ الأقسام: الاسم والإخفاء',sections()),
+    group('fields','➕ خانات الأقسام',fieldEditor()));
+}
+const prev=draw;
+draw=function(){
+  prev();watch();
+  const k=hist.at(-1),a=$('a');
+  if(k=='panel')page(a);
+  if(k=='file'&&client)linked(a);
+  if(k=='home'&&window.ME?.role=='admin'){const b=el('button','🎛️ '+S.panel.t,()=>go('panel'));b.className='p';
+    const t=a.querySelector(':scope>.tl');if(t)t.prepend(b);else a.querySelector('header').after(b)}
+  /* القسم المخفي يختفي من القايمة الجانبية و"المزيد" وصفحة العميل */
+  const off=window.HIDDEN||[];
+  document.querySelectorAll('nav button[onclick^="go("],#a .g button[onclick^="go("]').forEach(b=>{const key=b.getAttribute('onclick').match(/go\('(\w+)'\)/)?.[1];b.style.display=off.includes(key)?'none':''});
+  document.querySelectorAll('nav button[onclick^="go("]').forEach(b=>{const key=b.getAttribute('onclick').match(/go\('(\w+)'\)/)?.[1],text=b.lastChild;
+    if(key&&key!='home'&&key!='more'&&S[key]&&text){const span=b.querySelector('span');if(text!=span&&text.nodeType==3)text.textContent=S[key].t}});
+};
+return {list,get:()=>cfg,save,rule:t=>WHO[cfg.rules?.[t]],daily:()=>cfg.daily||{}};
 })();
