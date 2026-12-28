@@ -53,7 +53,7 @@ report=fin=>{
 const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)});
 async function word(){
   try{
-    if(!window.docx)await script('https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js');
+    if(!window.docx)await script('docx.js');
     const D=window.docx,navy='101B2D',gold='B99A5B';
     const P=(t,o={})=>new D.Paragraph({bidirectional:true,alignment:o.align,spacing:{after:120},heading:o.heading,children:[new D.TextRun({text:t,rightToLeft:true,bold:o.bold,size:o.size||24,color:o.color,font:'Arial'})]});
     const table=rows=>{const n=Math.max(...rows.map(r=>r.length));return new D.Table({visuallyRightToLeft:true,width:{size:100,type:'pct'},rows:rows.map(r=>new D.TableRow({children:r.map((c,i)=>new D.TableCell({columnSpan:i==r.length-1?n-r.length+1:1,margins:{left:100,right:100,top:60},children:[P(c,{size:21})]}))}))})};
@@ -67,7 +67,7 @@ async function word(){
     }
     flush();
     const top=[];
-    try{const res=await fetch('logo.png');if(res.ok)top.push(new D.Paragraph({alignment:'center',children:[new D.ImageRun({data:await res.arrayBuffer(),transformation:{width:100,height:100}})]}))}catch(e){}
+    try{const res=await fetch('logo.png');if(res.ok)top.push(new D.Paragraph({alignment:'center',children:[new D.ImageRun({type:'png',data:await res.arrayBuffer(),transformation:{width:100,height:100}})]}))}catch(e){}
     const office=get('office')||'مؤسسة جي بي إس للاستشارات القانونية';
     const doc=new D.Document({sections:[{children:[...top,
       P(office,{bold:true,size:30,color:navy,align:'center'}),P('info@gps-lawyers.com',{size:20,align:'center'}),
@@ -75,7 +75,7 @@ async function word(){
       ...body,P('التوقيع والختم: ........................'),P('مستند خاص وسري',{size:18,align:'center'})]}]});
     const a=document.createElement('a');a.href=URL.createObjectURL(await D.Packer.toBlob(doc));
     a.download=(lines[0]||'تقرير').replace(/[\\/:*?"<>|]/g,'-')+'.docx';a.click();
-  }catch(e){console.error(e);alert('ملف Word ماتعملش. اتأكد من الإنترنت وجرّب تاني.')}
+  }catch(e){console.error(e);alert('ملف Word ماتعملش: '+e.message)}
 }
 const prev=draw;
 draw=function(){
