@@ -125,3 +125,32 @@ draw=function(){
   sel.closest('label').after(box);
 };
 })();
+
+/* توحيد الكتابة العربي في البحث: أ/إ/آ = ا، ة = ه، ى = ي، والأرقام العربي = إنجليزي */
+window.arNorm=s=>String(s??'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ً-ْـ]/g,'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\s+/g,' ').trim().toLowerCase();
+
+(()=>{
+/* تحذير العميل المتكرر */
+const oldSay=say;
+say=function(){
+  if(hist.at(-1)=='clients+'&&!edit){
+    const n=arNorm($('a').querySelector('[data-i="0"]')?.value);
+    const old=n&&R('clients').find(c=>arNorm(c.v[0])==n);
+    if(old&&!confirm('فيه عميل متسجل بنفس الاسم: '+old.v[0]+(old.arch?' (في الحفظ)':'')+'\nتسجله تاني برضو؟'))return;
+  }
+  oldSay();
+};
+const prev=draw;
+draw=function(){
+  prev();
+  const k=hist.at(-1),a=$('a');
+  if(k=='clients'){const q=a.querySelector('input[placeholder="بحث عن عميل"]');
+    if(q)q.oninput=()=>a.querySelectorAll('.c[onclick]').forEach(c=>c.hidden=!arNorm(c.textContent).includes(arNorm(q.value)))}
+  /* الملفات اللي من غير حالة (أو حالتها مش في القايمة) تظهر بدل ما تختفي */
+  if(k=='files'){
+    const gone=new Set(R('clients').filter(c=>c.arch).map(c=>String(c.id)));
+    const lost=R('files').filter(f=>!S.files.tabs.includes(val('files',f,'الحالة'))&&(client?val('files',f,'العميل')==client:!gone.has(String(val('files',f,'العميل')))));
+    if(lost.length){const box=document.createElement('div');box.innerHTML='<h3>⚠️ ملفات من غير حالة ('+lost.length+')</h3><div class="c">افتح الملف واختار حالته.</div>'+lost.map(f=>card('files',f)).join('');a.append(box)}
+  }
+};
+})();

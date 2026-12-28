@@ -123,7 +123,7 @@ if(k=='log'){const cards=a.querySelectorAll('.c'),logs=R('log').slice().reverse(
 Q.sec='';Q.f='';Q.t='';
 const dateOf=(k,r)=>{const i=S[k].f.findIndex(f=>f.endsWith(':d'));return (i>=0&&r.v[i])||stampDay(r)};
 hits=function(){const q=Q.sq.trim();const code=R('clients').find(c=>ccode(c.id)==q.toUpperCase());if(code)return card('clients',code);if(!q&&!Q.sec&&!Q.f&&!Q.t)return'';
-return LIVE.filter(k=>!Q.sec||k==Q.sec).flatMap(k=>R(k).filter(r=>{const d=dateOf(k,r);return (!Q.f||d>=Q.f)&&(!Q.t||d<=Q.t)&&r.v.map((v,i)=>isC(S[k].f[i]||'')?name(v):v).join(' ').includes(q)}).map(r=>`<small>${S[k].t}</small>${card(k,r)}`)).join('')||'<div class="c">لا توجد نتائج</div>'};
+return LIVE.filter(k=>!Q.sec||k==Q.sec).flatMap(k=>R(k).filter(r=>{const d=dateOf(k,r);return (!Q.f||d>=Q.f)&&(!Q.t||d<=Q.t)&&r.v.map((v,i)=>isC(S[k].f[i]||'')?name(v):v).join(' ');return arNorm(r.v.length?r.v.map((v,i)=>isC(S[k].f[i]||'')?name(v):v).join(' '):'').includes(arNorm(q))}).map(r=>`<small>${S[k].t}</small>${card(k,r)}`)).join('')||'<div class="c">لا توجد نتائج</div>'};
 const setQ=(key,v)=>{Q[key]=v;draw()};
 (()=>{const prev=draw;draw=function(){prev();if(hist.at(-1)!='search')return;$('a').querySelector('header').insertAdjacentHTML('afterend',`<label>القسم (منه نوع السجل)<select onchange="setQ('sec',this.value)"><option value="">كل الأقسام</option>${LIVE.map(k=>`<option value="${k}" ${k==Q.sec?'selected':''}>${S[k].t}</option>`).join('')}</select></label><label>من تاريخ<input type="date" value="${Q.f}" onchange="setQ('f',this.value)"></label><label>إلى تاريخ<input type="date" value="${Q.t}" onchange="setQ('t',this.value)"></label>`)}})();
 draw();

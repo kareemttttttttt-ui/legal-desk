@@ -262,7 +262,7 @@ const empty=a=>a.length==1&&a[0]=='لا يوجد';
 sheet(title,`
 <table><tr><th>العميل</th><td>${esc(c.v[0])}</td><th>رقم الملف</th><td>${esc(files||'—')}</td></tr>
 <tr><th>الهاتف</th><td>${esc(c.v[pi]||'—')}</td><th>تاريخ الإصدار</th><td>${day(0)}</td></tr>
-<tr><th>الفترة</th><td colspan="3">من ${esc(Q.from)} إلى ${esc(Q.to)}</td></tr></table>
+<tr><th>الفترة</th><td colspan="3">${Q.from?`من ${esc(Q.from)} إلى ${esc(Q.to)}`:`من أول تعامل مع المكتب حتى ${day(0)}`}</td></tr></table>
 ${secs.filter(x=>!empty(x[1])).map(([t,a])=>`<h3>${esc(t)}</h3>${table(t,a)}`).join('')}${secs.some(x=>empty(x[1]))?`<p class="none">لا يوجد ما يذكر في: ${esc(secs.filter(x=>empty(x[1])).map(x=>x[0]).join('، '))}.</p>`:''}
 `)}
 const LOGO=`<img src="logo.png" alt="GPS" width="120" height="120">`; new Image().src='logo.png';
