@@ -115,6 +115,7 @@ function history(f){
   const staff=[...new Set(R('tasks').map(r=>val('tasks',r,'الموظف').trim()).filter(Boolean))];
   return text.split(/\n(?=\s*\d{1,2}\s*[\/\-.)](?!\d))|(?=\b\d{1,2}\s*[\/\-]\s*بتاريخ)/).map(l=>l.replace(/^\s*\d+\s*[\/\-.)]\s*/,'').replace(/\(([^)]*)\)/g,(m,x)=>staff.some(s=>x.replace(/[أإ]/g,'ا').trim()==s.replace(/[أإ]/g,'ا'))?'':m).replace(/\s+/g,' ').trim()).filter(l=>/^(تم )?بتاريخ/.test(l));
 }
+window.fileHistory=history;
 let mine=true;
 const prevRep=report;
 report=fin=>{
@@ -140,5 +141,49 @@ draw=function(){
     l.firstElementChild.onchange=e=>{pick[Q.c]=e.target.value;Q.text=report(false);draw()};
     $('a').querySelector('textarea')?.before(l);
   }
+};
+})();
+
+/* المساعد الصوتي: من بيانات البرنامج بس */
+(()=>{
+const norm=s=>String(s||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const can=(k)=>typeof allowed!='function'||allowed(k,'view');
+const card=t=>`<div class="c">${t}</div>`;
+const base=window.ask;
+window.ask=q=>{
+  base(q);
+  const t=norm(q),box=$('ans'),num=t.match(/ملف\D*(\d+)/);
+  const emp=[...new Set(R('tasks').map(r=>val('tasks',r,'الموظف').trim()).filter(Boolean))].find(n=>t.split(' ').some(w=>w==norm(n)||w=='ل'+norm(n)));
+  if(emp&&/شغل|عمل|يوميه|يوميات|بيعمل|عمل ايه/.test(t)&&can('tasks')){
+    const d=day(t.includes('بكره')?1:t.includes('امبارح')?-1:0),rows=R('tasks').filter(r=>val('tasks',r,'الموظف').trim()==emp&&val('tasks',r,'تاريخ التسليم')==d);
+    box.innerHTML=`<h3>شغل ${esc(emp)} يوم ${d} (${rows.length})</h3>`+rows.map(r=>card(esc(r.v[0])+' — '+esc(val('tasks',r,'الحالة')||'لسه'))).join('');
+  }else if(num&&can('files')){
+    const f=R('files').find(f=>f.fno==num[1]);
+    if(!f)box.innerHTML=card('مفيش ملف رقم '+num[1]);
+    else{
+      const j=R('tasks').filter(r=>r.jr&&r.closed&&!r.x&&r.fno==f.fno).at(-1);
+      const last=j?val('tasks',j,'تاريخ التسليم')+' — '+j.v[0]+' '+(j.res||''):window.fileHistory?.(f).at(-1);
+      box.insertAdjacentHTML('afterbegin',card('<b>ملف '+esc(f.fno)+' — آخر حاجة:</b><br>'+esc(last||'مفيش متابعة مكتوبة')));
+    }
+  }
+};
+function speak(){
+  const v=window.speechSynthesis?.getVoices().find(v=>v.lang.startsWith('ar'));if(!v)return;
+  const u=new SpeechSynthesisUtterance($('ans').innerText.slice(0,250));u.voice=v;u.lang=v.lang;speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+const prev=draw;
+draw=function(){
+  prev();
+  if(hist.at(-1)!='ai'||!$('q'))return;
+  const Rec=window.SpeechRecognition||window.webkitSpeechRecognition,b=document.createElement('button');
+  b.className='p';b.textContent='🎤 اسأل بصوتك';
+  b.onclick=()=>{
+    if(!Rec)return alert('المتصفح ده مش بيدعم الصوت، جرّب Chrome');
+    const r=new Rec();r.lang='ar-EG';b.textContent='🔴 بسمعك…';
+    r.onresult=e=>{window.ask(e.results[0][0].transcript);speak()};
+    r.onerror=e=>alert(e.error=='not-allowed'?'اسمح للموقع يستخدم المايك':'مسمعتش، جرّب تاني');
+    r.onend=()=>b.textContent='🎤 اسأل بصوتك';r.start();
+  };
+  $('q').before(b);
 };
 })();
