@@ -24,6 +24,9 @@ function proposal(a){
   q('#w_s').onclick=()=>send(plan.ok);
   if(q('#w_ok'))q('#w_ok').onclick=()=>send(true);
 }
+const ACT=['الاستعلام عن','تقديم','استلام','متابعة','حضور','استخراج','تسليم','أرشفة','معاينة','سداد'];
+const RES=['','وتم بنجاح','ولم يتم الرد بعد','ولم يتم التحديد حتى الآن','وجاري انتظار الموافقة','وتمت الموافقة','وصدر الرفض'];
+const opts=a=>a.map(x=>`<option>${x}</option>`).join('');
 const ti=n=>S.tasks.f.findIndex(f=>f.split(':')[0]==n);
 const put=(r,o)=>{for(const k in o)if(ti(k)>=0)r.v[ti(k)]=String(o[k])};
 const make=(o,x)=>{const r={id:Date.now()*1000+Math.floor(Math.random()*1000),v:S.tasks.f.map(()=>''),...x};put(r,o);R('tasks').push(r)};
@@ -52,10 +55,11 @@ function journal(a){
   const names=[...new Set(R('tasks').filter(r=>r.jr).map(r=>val('tasks',r,'الموظف')))];
   box.innerHTML=`${admin()?`<label>الزميل<select id="j_w">${[...new Set([ME.name,...names])].map(n=>`<option${n==me?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
   <label>التاريخ<input id="j_d" type="date" value="${LD}"></label>
-  ${own?`<div class="c"><textarea id="j_t" rows="7" placeholder="حي النزهة:&#10;ملف 64 محمود مسلم تقديم تظلم">${esc(text)}</textarea><button class="p" id="j_a">إضافة لليومية</button></div>`:''}
+  ${own?`<div class="c"><label>الإجراء<select id="j_act">${opts(ACT)}</select></label><label>عن / ماذا<input id="j_about" placeholder="رسوم التحسين"></label><label>الجهة<input id="j_pl" list="j_pls"></label><datalist id="j_pls">${[...new Set(R('tasks').map(r=>val('tasks',r,'مكان العمل')).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist><label>رقم الملف<input id="j_fn" inputmode="numeric"></label><button class="p" id="j_c">إضافة بالاختيارات</button></div>
+  <div class="c"><small>أو اكتب بإيدك:</small><textarea id="j_t" rows="7" placeholder="حي النزهة:&#10;ملف 64 محمود مسلم تقديم تظلم">${esc(text)}</textarea><button class="p" id="j_a">إضافة لليومية</button></div>`:''}
   ${pending.length?'<h3>مستني تكتب اللي تم</h3>':''}${pending.map(r=>`<div class="c" data-t="${Number(r.id)}">${title(r)}
   <label>النتيجة<select class="st"><option value="">لسه</option><option value="مكتملة">تم</option><option value="جارية">ما تمش</option></select></label>
-  <label>إيه اللي تم / ما تمش ليه<textarea class="res" rows="2"></textarea></label><label>أوراق ناقصة<input class="mis"></label><label>ميعاد جاي<input class="nxt" type="date"></label></div>`).join('')}
+  <label>إيه اللي تم / ما تمش ليه<textarea class="res" rows="2"></textarea></label>${r.act?`<label>الموقف<select class="rs">${opts(RES)}</select></label>`:''}<label>أوراق ناقصة<input class="mis"></label><label>ميعاد جاي<input class="nxt" type="date"></label></div>`).join('')}
   ${pending.length&&own?'<button class="p" id="j_s">حفظ</button>':''}
   <h3>المحفوظ في ${esc(LD)}</h3>${saved.map(r=>`<div class="c">${title(r)}<br>${r.closed?(val('tasks',r,'الحالة')=='مكتملة'?'✅ تم':'❌ ما تمش')+' — '+esc(val('tasks',r,'ما تم')):'⏳ لسه'}</div>`).join('')||'<div class="c">مفيش.</div>'}`;
   const q=s=>box.querySelector(s);
@@ -63,6 +67,12 @@ function journal(a){
   q('#j_d').onchange=e=>{LD=e.target.value||day(0);draw()};
   if(q('#j_t'))q('#j_t').oninput=e=>text=e.target.value;
   if(q('#j_a'))q('#j_a').onclick=add;
+  if(q('#j_c'))q('#j_c').onclick=()=>{
+    const act=q('#j_act').value,about=q('#j_about').value.trim(),place=q('#j_pl').value.trim(),fno=latin(q('#j_fn').value.trim());
+    if(!about)return alert('اكتب الإجراء عن إيه');
+    const file=fno&&R('files').find(f=>f.fno==fno);if(!file)return alert('اكتب رقم ملف موجود');
+    make({'المهمة':[act,about,place&&'لدى '+place].filter(Boolean).join(' '),'العميل':val('files',file,'العميل'),'الموظف':ME.name,'مكان العمل':place,'تاريخ التسليم':LD,'الحالة':'جديدة'},{fno,jr:1,act});cloudSync();draw();
+  };
   if(q('#j_s'))q('#j_s').onclick=()=>{
     const cards=[...box.querySelectorAll('[data-t]')].filter(c=>c.querySelector('.st').value);
     if(!cards.length)return alert('اختار تم أو ما تمش');
@@ -70,8 +80,8 @@ function journal(a){
     for(const c of cards){
       const r=R('tasks').find(r=>r.id==c.dataset.t),next=c.querySelector('.nxt').value,st=c.querySelector('.st').value,res=c.querySelector('.res').value.trim();
       put(r,{'ما تم':res,'الحالة':st});if(st=='جارية')put(r,{'سبب التأخير':res});
-      r.closed=1;r.miss=c.querySelector('.mis').value.trim();
-      if(next)make({'المهمة':r.v[0],'العميل':val('tasks',r,'العميل'),'الموظف':ME.name,'مكان العمل':val('tasks',r,'مكان العمل'),'تاريخ التسليم':next,'الحالة':'جديدة'},{fno:r.fno,jr:1});
+      r.closed=1;r.res=c.querySelector('.rs')?.value||'';r.miss=c.querySelector('.mis').value.trim();
+      if(next)make({'المهمة':r.v[0],'العميل':val('tasks',r,'العميل'),'الموظف':ME.name,'مكان العمل':val('tasks',r,'مكان العمل'),'تاريخ التسليم':next,'الحالة':'جديدة'},{fno:r.fno,jr:1,act:r.act});
     }
     cloudSync();alert('تم حفظ اليومية');draw();
   };
@@ -89,5 +99,46 @@ report=fin=>{
   let out=rep(fin);if(fin)return out;
   const miss=R('tasks').filter(r=>r.miss&&val('tasks',r,'العميل')==Q.c).map(r=>'- '+r.miss);
   return miss.length?out+'\nأوراق ناقصة:\n'+miss.join('\n')+'\n':out;
+};
+})();
+
+/* التقرير الفني المختصر: التاريخ القديم من «المتابعة»، والجديد من اليومية */
+(()=>{
+const pick={};
+const files=()=>R('files').filter(f=>val('files',f,'العميل')==Q.c);
+const file=()=>files().find(f=>f.id==pick[Q.c])||files().at(-1);
+const dmy=d=>String(d).split('-').map(Number).join('/');
+const brief=()=>[...$('a').querySelectorAll('button')].some(b=>b.textContent=='✅ مختصر للعميل');
+function history(f){
+  const dump=String(f&&val('files',f,'المتابعة')||'');
+  const text=dump.match(/المتابعة والإجراءات: ([\s\S]*?)(?=\n(?:حالة الملف|خانة \d+): |$)/)?.[1]||dump;
+  const staff=[...new Set(R('tasks').map(r=>val('tasks',r,'الموظف').trim()).filter(Boolean))];
+  return text.split(/\n(?=\s*\d{1,2}\s*[\/\-.)](?!\d))|(?=\b\d{1,2}\s*[\/\-]\s*بتاريخ)/).map(l=>l.replace(/^\s*\d+\s*[\/\-.)]\s*/,'').replace(/\(([^)]*)\)/g,(m,x)=>staff.some(s=>x.replace(/[أإ]/g,'ا').trim()==s.replace(/[أإ]/g,'ا'))?'':m).replace(/\s+/g,' ').trim()).filter(l=>/^(تم )?بتاريخ/.test(l));
+}
+let mine=true;
+const prevRep=report;
+report=fin=>{
+  if(fin||!mine)return prevRep(fin);
+  const f=file(),d=r=>val('tasks',r,'تاريخ التسليم');
+  const now=R('tasks').filter(r=>r.jr&&r.closed&&!r.x&&val('tasks',r,'العميل')==Q.c&&(!r.fno||r.fno==f?.fno)).sort((a,b)=>d(a).localeCompare(d(b))).map(r=>{
+    const done=val('tasks',r,'الحالة')=='مكتملة',note=String(val('tasks',r,'ما تم')||'').trim(),job=r.v[0].replace(/ملف\s*(رقم\s*)?[0-9٠-٩]+/g,'').trim();
+    return `بتاريخ ${dmy(d(r))} ${done?'تم':'جاري'} ${job}${r.res?'، '+r.res:''}${note?'، '+note:''}`;
+  });
+  const miss=R('tasks').filter(r=>r.miss&&val('tasks',r,'العميل')==Q.c).map(r=>'- '+r.miss);
+  const info=(k,l)=>{const v=f&&val('files',f,l);let t=String(v||'').replace(/\s+/g,' ').replace(/^\s*العنوان\s*:\s*/,'').trim();if(k=='رقم المعاملة')t=t.match(/\d{9,}/g)?.join(' / ')||'';return t?[k+': '+t]:[]};
+  return ['تقرير فني — '+(R('clients').find(c=>c.id==Q.c)?.v[0]||''),'رقم الملف: '+(f?.fno||'—'),
+    ...info('رقم المعاملة','رقم المعاملة أو التظلم'),...info('الموضوع','عنوان الملف'),...info('العنوان','عنوان المخالفة'),
+    'نود إحاطة سيادتكم بأنه قد تم اتخاذ الإجراءات التالية:',...[...history(f),...now].map((l,i)=>`${i+1}. ${l}`),...(miss.length?['المطلوب من سيادتكم:',...miss]:[])].join('\n');
+};
+const prev=draw;
+draw=function(){
+  prev();
+  if(hist.at(-1)!='reports'||!Q.c||tab==1)return;
+  if(brief()!=mine){mine=brief();Q.text=report(false);return draw()}
+  if(mine&&files().length>1){
+    const l=document.createElement('label');l.innerHTML='الملف<select>'+files().map(f=>`<option value="${Number(f.id)}"${f==file()?' selected':''}>${esc((f.fno||'—')+' — '+val('files',f,'عنوان الملف'))}</option>`).join('')+'</select>';
+    l.firstElementChild.onchange=e=>{pick[Q.c]=e.target.value;Q.text=report(false);draw()};
+    $('a').querySelector('textarea')?.before(l);
+  }
 };
 })();

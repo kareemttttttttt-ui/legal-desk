@@ -22,6 +22,14 @@ return {mount,take(k){const out={};for(const n of names[k]||[]){const v=(drafts[
 const norm=s=>String(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
 const date=v=>typeof v=='number'&&v>30000&&v<60000?new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10):'';
 let n=0;
+function fixTask(r){
+  if(!String(r.x?.k).startsWith('مقترح توزيع العمل|')||r.raw!=null)return 0;
+  const at=l=>S.tasks.f.findIndex(f=>f.split(':')[0]==l),dump=r.v[at('ما تم')]||'';
+  const done=(dump.match(/(?:^|\n)ما تم في العمل: ([\s\S]*?)(?=\n(?:المحامي|الأسبوع|الشهر|خانة \d+|تاريخ اليوم)[^\n:]*: |$)/)?.[1]||'').trim();
+  r.raw=dump;r.v[at('ما تم')]=done;
+  if(done){r.v[at('الحالة')]='مكتملة';r.closed=1;r.jr=1}
+  return 1;
+}
 function run(wb){
   const add={},K=['clients','files','poa','sessions','tasks','orig'];K.forEach(k=>add[k]=0);let bad=[];
   const done=new Set(K.flatMap(k=>R(k).concat(window.TRASH?.[k]||[])).map(r=>r.x&&r.x.k));
@@ -64,7 +72,7 @@ function run(wb){
     if(c)set('sessions',r,'العميل',c.id);set('sessions',r,'رقم القضية',o['بيانات الدعوى']);set('sessions',r,'تاريخ الجلسة',d);set('sessions',r,'الموضوع',o['أطراف الدعوى']);set('sessions',r,'القرار',o['القرار']);set('sessions',r,'المطلوب قبل الجلسة',all);
   });
   let last='';
-  const task=(o,x,all,title,who,emp,place,d)=>{const r=rec('tasks',{x}),c=find(who);set('tasks',r,'المهمة',title||place);if(c)set('tasks',r,'العميل',c.id);set('tasks',r,'الموظف',emp);set('tasks',r,'مكان العمل',place);set('tasks',r,'تاريخ التسليم',d);set('tasks',r,'ما تم',all)};
+  const task=(o,x,all,title,who,emp,place,d)=>{const r=rec('tasks',{x}),c=find(who);set('tasks',r,'المهمة',title||place);if(c)set('tasks',r,'العميل',c.id);set('tasks',r,'الموظف',emp);set('tasks',r,'مكان العمل',place);set('tasks',r,'تاريخ التسليم',d);set('tasks',r,'ما تم',all);fixTask(r)};
   each('مقترح توزيع العمل','المطلوب',(o,x,all)=>{last=date(o['#التاريخ'])||last;task(o,x,all+(last?'\nتاريخ اليوم: '+last:''),o['المطلوب'],o['العميل'],o['المحامي'],o['مكان العمل'],last)});
   each('الأعمال الإدارية','موضوع العمل',(o,x,all)=>task(o,x,all,'أعمال إدارية: '+o['مكان العمل'],o['موضوع العمل'],'',o['مكان العمل'],''));
   each('حركة الملفات والتوكيلات','نوع المستند',(o,x,all)=>{
@@ -90,6 +98,9 @@ draw=function(){
       out.querySelector('button').onclick=()=>{n=Date.now()*1000;run(wb);cloudSync();draw();alert('اتبعت للحفظ. سيب الصفحة مفتوحة دقيقتين.')};
     }catch(x){out.textContent=x.message}
   };
+  const fix=document.createElement('button');fix.textContent='🔧 إصلاح يومية الشيت المستوردة';
+  fix.onclick=()=>{if(!confirm('هيتصلّح «ما تم» والحالة للمهام اللي دخلت من الشيت. تكمل؟'))return;const c=R('tasks').reduce((s,r)=>s+fixTask(r),0);if(c){cloudSync();draw()}alert('اتصلّح '+c+' سطر')};
+  box.append(fix);
   $('a').prepend(box);
 };
 window.__master=run;
