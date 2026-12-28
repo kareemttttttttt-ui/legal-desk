@@ -269,6 +269,7 @@ const LOGO=`<img src="logo.png" alt="GPS" width="120" height="120">`; new Image(
 function sheet(title,html){document.getElementById('print')?.remove();let el=$('rep');if(!el){el=document.createElement('div');el.id='rep';document.body.append(el)}
 el.innerHTML=`<div class="top"><div><h1>${esc(get('office')||'مؤسسة جي بي إس للاستشارات القانونية — إحدى مؤسسات المستشار / سلطان عزت')}</h1><div>${esc(get('officeInfo'))}</div><div>info@gps-lawyers.com</div></div>${LOGO}</div><h2><span>${esc(title)}</span></h2>${html}<div class="sig">التوقيع والختم<br><br>........................</div><div class="foot">مستند خاص وسري — ${esc(get('office')||'GPS')}</div>`;
 document.body.classList.add('pr');window.print()}
+window.printDoc=printDoc;
 function printDoc(title,text){if(title=='تقرير'&&Q.text)return official();
 let h='',rows=[];const flush=()=>{if(rows.length){h+='<table>'+rows.map(r=>'<tr>'+r.map(x=>`<td>${esc(x)}</td>`).join('')+'</tr>').join('')+'</table>';rows=[]}};
 for(let l of String(text).split('\n')){l=l.trim();if(!l)continue;if(l.endsWith(':')&&!l.startsWith('- ')){flush();h+=`<h3>${esc(l.slice(0,-1))}</h3>`}else rows.push(l.replace(/^- /,'').split(' | '))}flush();sheet(title,h)}

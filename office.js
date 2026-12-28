@@ -28,7 +28,7 @@ draw=function(){
     (list.map(r=>`<small>${r.fno?'تبع ملف رقم '+esc(r.fno):'من غير رقم ملف'}</small>`+card('orig',r)).join('')||'<div class="c">لسه مفيش أصول للعميل ده.</div>');
   $('a').append(box);
 };
-printText=(title,text)=>printDoc(title,text);
+const oldPrint=printText;printText=(title,text)=>window.printDoc?printDoc(title,text):oldPrint(title,text);
 document.head.insertAdjacentHTML('beforeend',`<style>@media print{@page{size:A4;margin:14mm}
 body.pr #rep{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body.pr #rep th{background:#101B2D;color:#fff}
@@ -68,7 +68,7 @@ async function word(){
     flush();
     const top=[];
     try{const res=await fetch('logo.png');if(res.ok)top.push(new D.Paragraph({alignment:'center',children:[new D.ImageRun({type:'png',data:await res.arrayBuffer(),transformation:{width:100,height:100}})]}))}catch(e){}
-    const office=get('office')||'مؤسسة جي بي إس للاستشارات القانونية';
+    const office=localStorage.getItem('office')||'مؤسسة جي بي إس للاستشارات القانونية';
     const doc=new D.Document({sections:[{children:[...top,
       P(office,{bold:true,size:30,color:navy,align:'center'}),P('info@gps-lawyers.com',{size:20,align:'center'}),
       P(lines[0],{bold:true,size:32,color:gold,align:'center'}),P(lines[1]||'',{size:21,align:'center'}),
