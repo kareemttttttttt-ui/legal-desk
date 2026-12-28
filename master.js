@@ -248,10 +248,10 @@ const thumbs=a=>a.filter(x=>String(x.data).startsWith('data:image/')).map(x=>`<i
 const prev=draw;
 draw=function(){
   prev();
-  if(hist.at(-1)!='orig+'||edit)return;
+  if(!['orig+','poa+'].includes(hist.at(-1))||edit)return;
   photos=[];
   const box=document.createElement('div');box.className='c';
-  box.innerHTML='<label>📷 صور الأصل (تقدر تختار أكتر من صورة)<input type="file" accept="image/*" multiple></label><div></div>';
+  box.innerHTML='<label>📷 إرفاق صور (تقدر تختار أكتر من صورة)<input type="file" accept="image/*" multiple></label><div></div>';
   box.querySelector('input').onchange=async e=>{
     busy=true;
     for(const f of e.target.files){const data=await readFile(f);if(!data)continue;
@@ -263,11 +263,12 @@ draw=function(){
 };
 const oldSay=say;
 say=function(){
-  if(hist.at(-1)!='orig+'||edit)return oldSay();
+  const sec=hist.at(-1).slice(0,-1);
+  if(!['orig','poa'].includes(sec)||edit)return oldSay();
   if(busy)return alert('استنى ثانية، الصور لسه بتتجهز');
-  const ids=new Set(R('orig').map(r=>r.id)),add=photos;
+  const ids=new Set(R(sec).map(r=>r.id)),add=photos;
   oldSay();
-  const r=R('orig').find(r=>!ids.has(r.id));
+  const r=R(sec).find(r=>!ids.has(r.id));
   if(r&&add.length){r.att=[...(r.att||[]),...add];photos=[];cloudSync();draw()}
 };
 const oldOpen=openRec;
@@ -281,7 +282,7 @@ openRec=(k,id)=>{
 const oldMove=move;
 move=function(id){const n=()=>R('orig').find(x=>x.id==id)?.m?.length||0,b=n();oldMove(id);if(n()>b)openRec('orig',id)};
 const oldCard=card;
-card=function(k,r){const html=oldCard(k,r);return k=='orig'&&r.att?.length?html.replace(/<\/div>$/,'<div>'+thumbs(r.att)+'</div></div>'):html};
+card=function(k,r){const html=oldCard(k,r);return ['orig','poa'].includes(k)&&r.att?.length?html.replace(/<\/div>$/,'<div>'+thumbs(r.att)+'</div></div>'):html};
 })();
 
 /* توزيع العمل لوحده، واليوميات لوحدها */
@@ -305,47 +306,57 @@ draw=function(){
 /* ملف العرض: الزميل يعرض على المدير، والمدير يرد */
 (()=>{
 S.show=P('📤','ملف العرض');
-let items=[],binned=[],uid=null,stop=null,err='';
+let items=[],binned=[],uid=null,stop=null,err='',staff=[];
 const col=()=>firebase.firestore().collection('show');
 const admin=()=>window.ME?.role=='admin';
 function listen(){
   const u=firebase.auth().currentUser?.uid;if(!window.ME||!u||u==uid)return;
   if(stop)stop();uid=u;items=[];
-  stop=(admin()?col():col().where('uid','==',u)).onSnapshot(s=>{err='';const all=s.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);items=all.filter(x=>!x.del);binned=all.filter(x=>x.del);
-    if(['show','home'].includes(hist.at(-1))&&!document.activeElement?.matches('input,textarea,select'))draw()},
-    ()=>{err='ملف العرض محتاج قواعد Firebase الجديدة.';uid=null});
+  const db=firebase.firestore(),dir=db.collection('settings').doc('staff');
+  if(admin())db.collection('users').get().then(s=>{staff=s.docs.filter(d=>d.data().active).map(d=>({uid:d.id,name:d.data().name,admin:d.data().role=='admin'}));return dir.set({list:staff})}).catch(()=>{});
+  else dir.get().then(d=>{staff=d.data()?.list||[]}).catch(()=>{});
+  const parts=[];
+  const got=n=>s=>{err='';parts[n]=s.docs.map(d=>d.data());const all=[...new Map(parts.flat().filter(Boolean).map(d=>[d.id,d])).values()].sort((a,b)=>b.id-a.id);items=all.filter(x=>!x.del);binned=all.filter(x=>x.del);
+    if(['show','home'].includes(hist.at(-1))&&!document.activeElement?.matches('input,textarea,select'))draw()};
+  const bad=()=>{err='ملف العرض محتاج قواعد Firebase الجديدة.';uid=null};
+  const stops=(admin()?[col()]:[col().where('uid','==',u),col().where('to','==',u)]).map((q,n)=>q.onSnapshot(got(n),bad));
+  stop=()=>stops.forEach(f=>f());
 }
 const fail=()=>alert('لم يتم الحفظ: انشر قواعد Firebase الجديدة وتأكد من الإنترنت');
-let draft={t:'',f:'',p:['']};
+let draft={t:'',f:'',p:[''],to:''};
+const mineTo=x=>x.to==uid||(admin()&&!x.to);
 const pts=x=>x.items||[{t:x.body||x.title,status:x.status,reply:x.reply,at:x.replyAt}];
 const waiting=x=>pts(x).some(p=>!p.status);
 function page(a){
   const h=a.querySelector('header');h.querySelector('b').textContent='📤 ملف العرض';
   [...a.children].forEach(e=>{if(e!=h)e.remove()});
+  const others=staff.filter(s=>s.uid!=uid&&!s.admin);
   const point=(x,i,p,j)=>`<div style="border-top:1px solid var(--line);padding:8px 0"><div style="white-space:pre-wrap"><b>${j+1}.</b> ${esc(p.t)}</div><small>${esc(p.status||'⏳ مستني الرد')}</small>
-  ${p.reply?`<div style="border-right:3px solid #C9A45C;padding-right:10px;white-space:pre-wrap"><b>رد المدير:</b> ${esc(p.reply)}<br><small>${esc(p.at)}</small></div>`:''}
-  ${admin()?`<textarea id="sh_r${i}_${j}" rows="2" placeholder="اكتب ردك على البند"></textarea><button class="p" data-i="${i}" data-j="${j}" data-s="✅ موافق">موافق</button><button data-i="${i}" data-j="${j}" data-s="❌ مرفوض">مرفوض</button><button data-i="${i}" data-j="${j}" data-s="💬 تم الرد">رد بس</button>`:''}</div>`;
+  ${p.reply?`<div style="border-right:3px solid #C9A45C;padding-right:10px;white-space:pre-wrap"><b>الرد:</b> ${esc(p.reply)}<br><small>${esc(p.at)}</small></div>`:''}
+  ${admin()||x.to==uid?`<textarea id="sh_r${i}_${j}" rows="2" placeholder="اكتب ردك على البند"></textarea><button class="p" data-i="${i}" data-j="${j}" data-s="✅ موافق">موافق</button><button data-i="${i}" data-j="${j}" data-s="❌ مرفوض">مرفوض</button><button data-i="${i}" data-j="${j}" data-s="💬 تم الرد">رد بس</button>`:''}</div>`;
   a.insertAdjacentHTML('beforeend',(err?`<div class="c">⚠️ ${err}</div>`:'')+
-  `<div class="c"><label>الموضوع<input id="sh_t" value="${esc(draft.t)}"></label><label>رقم الملف (اختياري)<input id="sh_f" value="${esc(draft.f)}"></label><div id="sh_p"></div><button id="sh_add">+ إضافة بند</button><button class="p" id="sh_ok">إرسال للمدير</button></div>`+
-  (items.map((x,i)=>`<div class="c"><b>${esc(x.title)}</b><br><small>${esc(x.by)} • ${esc(x.at)}${x.file?' • ملف '+esc(x.file):''}</small>${XF.html(x.extra)}${pts(x).map((p,j)=>point(x,i,p,j)).join('')}</div>`).join('')||'<div class="c">لسه مفيش عروض.</div>'));
+  `<div class="c"><label>إلى<select id="sh_to"><option value="">${admin()?'اختر الزميل':'المدير'}</option>${others.map(s=>`<option value="${esc(s.uid)}"${draft.to==s.uid?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label><label>الموضوع<input id="sh_t" value="${esc(draft.t)}"></label><label>رقم الملف (اختياري)<input id="sh_f" value="${esc(draft.f)}"></label><div id="sh_p"></div><button id="sh_add">+ إضافة بند</button><button class="p" id="sh_ok">إرسال</button></div>`+
+  (items.map((x,i)=>`<div class="c"><b>${esc(x.title)}</b><br><small>من ${esc(x.by)} إلى ${esc(x.toName||'المدير')} • ${esc(x.at)}${x.file?' • ملف '+esc(x.file):''}</small>${XF.html(x.extra)}${pts(x).map((p,j)=>point(x,i,p,j)).join('')}</div>`).join('')||'<div class="c">لسه مفيش عروض.</div>'));
   const rows=()=>{$('sh_p').innerHTML=draft.p.map((v,j)=>`<label>البند ${j+1}<textarea rows="2" data-p="${j}">${esc(v)}</textarea></label>${draft.p.length>1?`<button data-x="${j}">حذف البند ${j+1}</button>`:''}`).join('');
     $('sh_p').querySelectorAll('[data-p]').forEach(e=>e.oninput=()=>draft.p[e.dataset.p]=e.value);
     $('sh_p').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{draft.p.splice(e.dataset.x,1);rows()})};
   rows();
   window.BULK?.mount(a,'show',draw,{live:items,binned});
   XF.mount('show',$('sh_ok'));
+  $('sh_to').onchange=e=>draft.to=e.target.value;
   $('sh_t').oninput=e=>draft.t=e.target.value;$('sh_f').oninput=e=>draft.f=e.target.value;
   $('sh_add').onclick=()=>{draft.p.push('');rows();$('sh_p').querySelector(`[data-p="${draft.p.length-1}"]`).focus()};
   $('sh_ok').onclick=()=>{
     const title=draft.t.trim(),list=draft.p.map(t=>t.trim()).filter(Boolean);if(!title||!list.length)return alert('اكتب الموضوع وبند واحد على الأقل');
+    if(admin()&&!draft.to)return alert('اختار الزميل');
     const id=Date.now()*1000+Math.floor(Math.random()*1000);
-    col().doc(String(id)).set({id,uid,by:ME.name,title,file:draft.f.trim(),items:list.map(t=>({t})),extra:XF.take('show'),at:new Date().toLocaleString('ar-EG')}).catch(fail);
-    draft={t:'',f:'',p:['']};document.activeElement.blur();setTimeout(draw,300);
+    col().doc(String(id)).set({id,uid,by:ME.name,to:draft.to,toName:others.find(s=>s.uid==draft.to)?.name||'',title,file:draft.f.trim(),items:list.map(t=>({t})),extra:XF.take('show'),at:new Date().toLocaleString('ar-EG')}).catch(fail);
+    draft={t:'',f:'',p:[''],to:''};document.activeElement.blur();setTimeout(draw,300);
   };
   a.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
     const {i,j,s}=b.dataset,x=items[i],list=pts(x).map(p=>Object.fromEntries(Object.entries(p).filter(e=>e[1]!==undefined)));
     list[j]={...list[j],status:s,reply:$('sh_r'+i+'_'+j).value.trim()||list[j].reply||'',at:new Date().toLocaleString('ar-EG')};
-    col().doc(String(x.id)).set({...x,items:list}).catch(fail);
+    col().doc(String(x.id)).update({items:list}).catch(fail);
     b.blur();setTimeout(draw,300);
   });
 }
@@ -354,8 +365,8 @@ draw=function(){
   prev();listen();if(!window.ME)return;
   const a=$('a'),k=hist.at(-1);
   if(k=='show')page(a);
-  if(k=='home'){const n=items.filter(waiting).length;
-    a.querySelector('header').insertAdjacentHTML('afterend',`<button class="p" onclick="go('show')">📤 ملف العرض${admin()&&n?' ('+n+' مستني ردك)':''}</button><button class="p" onclick="go('dist')">🗂️ توزيع العمل</button>`)}
+  if(k=='home'){const n=items.filter(x=>mineTo(x)&&waiting(x)).length;
+    a.querySelector('header').insertAdjacentHTML('afterend',`<button class="p" onclick="go('show')">📤 ملف العرض${n?' ('+n+' مستني ردك)':''}</button><button class="p" onclick="go('dist')">🗂️ توزيع العمل</button>`)}
 };
 })();
 

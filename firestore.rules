@@ -66,10 +66,24 @@ service cloud.firestore {
     }
     // ملف العرض: الزميل يشوف بتوعه بس، والمدير يشوف الكل ويرد
     match /show/{id} {
-      allow read: if admin() || (active() && resource.data.uid == request.auth.uid);
+      allow read: if admin() || (active() && (resource.data.uid == request.auth.uid || resource.data.get('to', '') == request.auth.uid));
       allow create: if active() && valid(id) && request.resource.data.uid == request.auth.uid;
-      allow update: if admin();
+      allow update: if admin() || (active() && resource.data.get('to', '') == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items']));
       allow delete: if admin() && resource.data.get('del', null) != null;
+    }
+    // أقسام من مركز التحكم: المدير يعدل، والموظف يشوف الأقسام المفتوحة بس
+    match /custom/{id} {
+      allow read: if admin() || (active()
+        && resource.data.mod in get(/databases/$(database)/documents/settings/panel).data.get('open', []));
+      allow create, update: if admin() && valid(id);
+      allow delete: if admin() && resource.data.get('del', null) != null;
+    }
+    // خط الشغل: أي موظف يكتب المقترح، والمدير يعتمد
+    match /plans/{id} {
+      allow read: if active();
+      allow create: if active() && (admin() || request.resource.data.ok == false);
+      allow update: if admin() || (active() && resource.data.ok == false && request.resource.data.ok == false);
     }
     match /{section}/{id} {
       allow read: if known(section) && can(section + ':view') && mine();

@@ -124,7 +124,7 @@ const t=of('tasks');
 out+=sec('الجلسات ونتائجها',list('sessions','تاريخ الجلسة',['رقم القضية','القرار']))+sec('الزيارات',list('visits','التاريخ',['السبب','النتيجة']))+sec('المستندات المستلمة',list('docs','تاريخ المستند',['اسم المستند']))
 +sec('الأعمال المنجزة',t.filter(r=>val('tasks',r,'الحالة')=='مكتملة'&&inR(val('tasks',r,'تاريخ التسليم'))).map(r=>r.v[0]+' | '+val('tasks',r,'ما تم')))
 +sec('الأعمال الجارية والمطلوبة',t.filter(open_).map(r=>r.v[0]+' | '+val('tasks',r,'الموظف')))
-+sec('المشكلات والمعوقات',t.filter(r=>val('tasks',r,'سبب التأخير')).map(r=>val('tasks',r,'سبب التأخير')))+sec('المستندات الناقصة',of('docs').filter(r=>val('docs',r,'حالة الورقة')=='ناقص').map(r=>r.v[0]))+sec('الخطة القادمة',[...of('sessions').filter(r=>val('sessions',r,'تاريخ الجلسة')>Q.to).map(r=>'جلسة '+val('sessions',r,'تاريخ الجلسة')+' '+val('sessions',r,'المطلوب قبل الجلسة')),...t.filter(r=>open_(r)&&val('tasks',r,'تاريخ التسليم')>Q.to).map(r=>r.v[0]+' | '+val('tasks',r,'تاريخ التسليم'))])}
++sec('المشكلات والمعوقات',t.filter(r=>val('tasks',r,'سبب التأخير')).map(r=>val('tasks',r,'سبب التأخير')))+sec('المستندات الناقصة',of('docs').filter(r=>val('docs',r,'حالة الورقة')=='ناقص').map(r=>r.v[0]))+sec('الخطة القادمة',[...of('sessions').filter(r=>val('sessions',r,'تاريخ الجلسة')>day(0)).map(r=>'جلسة '+val('sessions',r,'تاريخ الجلسة')+' '+val('sessions',r,'المطلوب قبل الجلسة')),...t.filter(r=>open_(r)&&val('tasks',r,'تاريخ التسليم')>day(0)).map(r=>r.v[0]+' | '+val('tasks',r,'تاريخ التسليم'))])}
 return out}
 function makeReport(){if(!Q.c){$('msg').textContent='اختر العميل.';return}Q.text=report(tab==1);draw()}
 function approve(){R('approved').push({at:new Date().toLocaleString('ar-EG'),text:Q.text});R('log').push({at:new Date().toLocaleString('ar-EG'),t:'اعتماد تقرير',after:[name(Q.c)]});
@@ -560,5 +560,5 @@ if(k=='attend')a.innerHTML=h.outerHTML+page();
 if(k=='home')h.insertAdjacentHTML('afterend',buttons()+'<button onclick="go(\'attend\')">🕘 الحضور والانصراف</button>')};
 })();
 </script>
-<script src="brand.js"></script><script src="import.js"></script><script src="ledger.js"></script><script src="master.js"></script><script src="control.js"></script>
+<script src="brand.js"></script><script src="import.js"></script><script src="ledger.js"></script><script src="master.js"></script><script src="control.js"></script><script src="office.js"></script><script src="plan.js"></script>
 <script>navigator.serviceWorker?.register("sw.js")</script></body></html>
