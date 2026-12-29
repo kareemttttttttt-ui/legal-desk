@@ -20,7 +20,12 @@ return {mount,take(k){const out={};for(const n of names[k]||[]){const v=(drafts[
 /* استيراد "شيت الأعمال" كل الأوراق. بيتشغل من زرار الاستيراد في خانة العملاء (clients-import.js) */
 (()=>{
 const norm=s=>String(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
-const date=v=>typeof v=='number'&&v>30000&&v<60000?new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10):'';
+const date=v=>{
+  if(typeof v=='number')return v>30000&&v<60000?new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10):'';
+  const m=String(v??'').match(/(?:^|\D)(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(20\d\d)(?!\d)/);if(!m)return '';
+  const d=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'),t=new Date(d+'T00:00Z');
+  return !isNaN(t)&&t.toISOString().slice(0,10)==d?d:'';
+};
 let n=0;
 function run(wb){
   const add={},K=['clients','files','poa','sessions','tasks','orig'];K.forEach(k=>add[k]=0);let bad=[];

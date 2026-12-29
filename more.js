@@ -1,7 +1,7 @@
 (()=>{const ATT=['docs','poa','orig','tasks'],MAX=900000;
 const open=r=>!['مكتملة','ملغاة'].includes(val('tasks',r,'الحالة'));
 const late=()=>R('tasks').filter(r=>open(r)&&val('tasks',r,'تاريخ التسليم')&&val('tasks',r,'تاريخ التسليم')<day(0));
-const review=()=>R('poa').filter(r=>val('poa',r,'الحالة')=='يحتاج مراجعة'||(val('poa',r,'الانتهاء')&&val('poa',r,'الانتهاء')<=day(30)));
+const review=()=>R('poa').filter(r=>val('poa',r,'الحالة')=='يحتاج مراجعة'&&!r.x?.k/* المستورد من الشيت مايعملش تنبيه */||(val('poa',r,'الانتهاء')&&val('poa',r,'الانتهاء')<=day(30)));
 const soon=n=>R('sessions').filter(r=>{const d=val('sessions',r,'تاريخ الجلسة');return d>=day(0)&&d<=day(n)});
 let ahead=3;try{ahead=+localStorage.getItem('ld-ahead')||3}catch(e){}
 window.readFile=async f=>{let data;

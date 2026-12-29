@@ -86,6 +86,14 @@ function run(rows){
     tasks:r=>{const t=get('tasks',r,'ما تم');return /(^|\n)ما تم في العمل: *\S/.test(t)?'مكتملة':/(^|\n)موضوع العمل: /.test(t)?'قيد التنفيذ':'جديدة'}};
   res.status=0;
   for(const k in statusFor)for(const r of R(k))if(r.x?.k&&fill(k,r,'الحالة',statusFor[k](r)))res.status++;
+  /* سجلات اتستوردت قبل كده من غير تاريخ لأنه كان مكتوب كنص */
+  for(const[k,field,from,title]of [['sessions','تاريخ الجلسة','المطلوب قبل الجلسة','التاريخ'],['orig','تاريخ الاستلام','الوصف','تاريخ الاستلام']])
+    for(const r of R(k)){
+      if(!r.x?.k||get(k,r,field))continue;
+      const line=get(k,r,from).match(new RegExp('(?:^|\\n)'+title+': *([^\\n]*(?:\\n[^:\\n]*(?=\\n|$))?)'))?.[1]||'';
+      const iso=line.match(/20\d\d-\d\d-\d\d/),m=line.match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(20\d\d)/);
+      if(fill(k,r,field,iso?iso[0]:m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''))res.status++;
+    }
   /* العميل اللي كل ملفاته محفوظة يروح "حفظ العملاء". autoArch: لو رجّعته بإيدك مايتحفظش تاني */
   res.archived=0;
   for(const c of R('clients')){
