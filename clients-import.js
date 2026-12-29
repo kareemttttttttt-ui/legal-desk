@@ -80,11 +80,23 @@ function run(rows){
   const more=__master(rows.wb),clientsNow=more.add.clients;
   res.clients+=clientsNow;res.files+=more.add.files;res.more=more.add;res.updated=more.updated;
   res.bad=more.bad.filter(x=>!x.startsWith('ورقة ناقصة'));res.missing=more.bad.filter(x=>x.startsWith('ورقة ناقصة'));res.diff=[];
+  /* من غير حالة السجل مابيظهرش في أي تبويب، فنحدد حالة للي جاي من الشيت ولسه فاضي */
+  const statusFor={poa:()=>'يحتاج مراجعة',
+    orig:r=>/حالة المستند: تم (إ|ا)عادته/.test(get('orig',r,'الوصف'))?'داخل المكتب':'يحتاج مراجعة',
+    tasks:r=>{const t=get('tasks',r,'ما تم');return /(^|\n)ما تم في العمل: *\S/.test(t)?'مكتملة':/(^|\n)موضوع العمل: /.test(t)?'قيد التنفيذ':'جديدة'}};
+  res.status=0;
+  for(const k in statusFor)for(const r of R(k))if(r.x?.k&&fill(k,r,'الحالة',statusFor[k](r)))res.status++;
+  /* العميل اللي كل ملفاته محفوظة يروح "حفظ العملاء". autoArch: لو رجّعته بإيدك مايتحفظش تاني */
+  res.archived=0;
+  for(const c of R('clients')){
+    const mine=R('files').filter(f=>get('files',f,'العميل')==c.id);
+    if(!c.arch&&!c.autoArch&&mine.some(f=>f.x?.k)&&mine.every(f=>get('files',f,'الحالة')=='محفوظ')){c.arch=day(0);c.autoArch=1;res.archived++}
+  }
   res.noId=[...added].filter(c=>!get('clients',c,'الرقم القومي')).length;
   return res;
 }
 const list=(t,a)=>a.length?`<p>⚠️ ${t} (${a.length}): ${esc([...new Set(a)].join('، '))}</p>`:'';
-const report=p=>`<p>صفوف الجدول: <b>${p.rows}</b><br>عملاء جداد: <b>${p.clients}</b><br>ملفات جديدة: <b>${p.files}</b><br>ملفات موجودة قبل كده: ${p.old}<br>توكيلات: <b>${p.more.poa}</b><br>جلسات: <b>${p.more.sessions}</b><br>مهام: <b>${p.more.tasks}</b><br>أصول مستندات: <b>${p.more.orig}</b>${p.updated?'<br>ملفات متابعتها هتتحدث: <b>'+p.updated+'</b>':''}${p.fixed?'<br>ملفات هيتظبط تصنيفها: <b>'+p.fixed+'</b>':''}<br>عملاء من غير رقم قومي في الشيت: ${p.noId}</p>`
+const report=p=>`<p>صفوف الجدول: <b>${p.rows}</b><br>عملاء جداد: <b>${p.clients}</b><br>ملفات جديدة: <b>${p.files}</b><br>ملفات موجودة قبل كده: ${p.old}<br>توكيلات: <b>${p.more.poa}</b><br>جلسات: <b>${p.more.sessions}</b><br>مهام: <b>${p.more.tasks}</b><br>أصول مستندات: <b>${p.more.orig}</b>${p.updated?'<br>ملفات متابعتها هتتحدث: <b>'+p.updated+'</b>':''}${p.fixed?'<br>ملفات هيتظبط تصنيفها: <b>'+p.fixed+'</b>':''}<br>هينزلوا حفظ العملاء: <b>${p.archived}</b>${p.status?'<br>سجلات هتتحدد حالتها: <b>'+p.status+'</b>':''}<br>عملاء من غير رقم قومي في الشيت: ${p.noId}</p>`
   +(p.files?'<p>'+CATS.map(c=>c+': <b>'+(p.cats[c]||0)+'</b>').join('<br>')+'</p>':'')+list('متنوع (راجع تصنيفها)، أرقام الملفات',p.other)+list('صفوف من غير اسم عميل، أرقام ملفاتها',p.noName)+list('من غير حالة، أرقام الملفات',p.noStatus)+list('الرقم القومي محتاج مراجعة',p.badId)+list('للمراجعة',p.bad)+list('أوراق مش موجودة في الملف',p.missing);
 let state=null;
 const prev=draw;
@@ -98,7 +110,7 @@ draw=function(){
     if(!state)return;
     if(state.error){out.textContent=state.error;return}
     const keep=JSON.stringify(DB);let p;try{p=run(state.rows)}finally{DB=JSON.parse(keep)}
-    out.innerHTML=report(p)+(p.files||p.clients||p.fixed||p.updated||Object.values(p.more).some(Boolean)?'<button class="p">حفظ في البرنامج</button>':'<p>مفيش حاجة جديدة تتضاف.</p>');
+    out.innerHTML=report(p)+(p.files||p.clients||p.fixed||p.updated||p.status||p.archived||Object.values(p.more).some(Boolean)?'<button class="p">حفظ في البرنامج</button>':'<p>مفيش حاجة جديدة تتضاف.</p>');
     const b=out.querySelector('button');
     if(b)b.onclick=()=>{b.disabled=true;const r=run(state.rows);state=null;cloudSync();
       const missing=CATS.filter(c=>!fileTypes().includes(c));if(missing.length)saveTypes([...fileTypes(),...missing]);draw();alert('اتبعت للحفظ: '+r.clients+' عميل و'+r.files+' ملف وباقي بيانات الشيت. سيب الصفحة مفتوحة لحد ما تظهر رسالة تم الحفظ.')};
