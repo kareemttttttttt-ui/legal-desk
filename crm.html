@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPS CRM — متابعة العملاء</title>
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--fg:#131a2b;--line:#d9cfb6;--gold:#9a7420}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1526;--card:#17213a;--fg:#f2ead7;--line:#35415f;--gold:#d9b56a}}
+body{margin:0 auto;max-width:760px;padding:12px;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+input,select,textarea,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;box-sizing:border-box}
+input,select,textarea{width:100%;margin:4px 0 10px}
+button{cursor:pointer;margin:3px}.p{border:2px solid var(--gold);font-weight:700}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
+h2{color:var(--gold)}.due{border-color:#d9534f;border-width:2px}
+</style>
+</head>
+<body>
+<h2>📇 GPS CRM</h2>
+<div id="a">جاري التحميل...</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const STAGES=['جديد','تم التواصل','استشارة','عرض سعر','تم التعاقد','مش مهتم'];
+const BASE=[['name','اسم العميل'],['phone','رقم الموبايل'],['service','الخدمة المطلوبة'],['source','عرفنا منين'],['owner','المسؤول عنه']];
+firebase.initializeApp(window.FIREBASE_CONFIG);
+const auth=firebase.auth(),db=firebase.firestore();
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const fail=()=>alert('لم يتم الحفظ: اتأكد من الإنترنت ومن نشر قواعد Firebase');
+let me,list=[],fields=[],view='list',cur=null,filter='',search='',stops=[];
+const admin=()=>me.role=='admin';
+const GAP={'جديد':0,'تم التواصل':2,'استشارة':3,'عرض سعر':2};
+const plus=n=>{const d=new Date(Date.now()+n*864e5);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const idle=x=>Math.floor((Date.now()-(x.touched||Math.floor(x.id/1000)))/864e5);
+const BOX={late:['🔴 متأخر',x=>x.next&&x.next<today()],now:['🟡 النهارده',x=>!x.next||x.next==today()],soon:['🟢 بكرة',x=>x.next==plus(1)],idle:['💤 ساكت من أسبوع',x=>idle(x)>=7]};
+let box='',mine=false;
+async function toLegal(x){
+  if(!admin()||x.stage!='تم التعاقد'||x.ld)return;
+  try{
+    const all=(await db.collection('clients').get()).docs.map(d=>d.data());
+    if(!all.some(c=>c.v?.[0]==x.name||(x.phone&&c.v?.[1]==x.phone))){
+      const id=x.id;
+      await db.collection('clients').doc(String(id)).set({id,cid:id,acl:[auth.currentUser.uid],v:[x.name,x.phone||'','','','من الـ CRM — '+(x.service||'')]});
+    }
+    x.ld=true;await db.collection('crm').doc(String(x.id)).update({ld:true});
+    alert('العميل اتضاف في Legal Desk ✅');
+  }catch(e){alert('ما اتنقلش لـ Legal Desk، افتحه ودوس حفظ تاني')}
+}
+function csv(){
+  const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const head=[...BASE.map(b=>b[1]),'المرحلة','المتابعة',...fields,'آخر تواصل'];
+  const body=list.filter(x=>!x.del).map(x=>[...BASE.map(b=>x[b[0]]),x.stage,x.next,...fields.map(n=>x.extra?.[n]),x.log?.at(-1)?.text]);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[head,...body].map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='crm.csv';a.click();
+}
+const open=x=>!['تم التعاقد','مش مهتم'].includes(x.stage);
+const due=x=>!x.del&&open(x)&&(!x.next||x.next<=today());
+
+auth.onAuthStateChanged(async u=>{
+  stops.forEach(f=>f());stops=[];
+  if(!u)return login();
+  try{me=(await db.collection('users').doc(u.uid).get()).data();if(!me?.active)throw 0}
+  catch(e){alert('الحساب ده مش مفعّل');return auth.signOut()}
+  stops.push(db.collection('crm').onSnapshot(s=>{list=s.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);if(view=='list')draw();else if(view=='one'&&!document.activeElement.matches('input,textarea,select'))draw()},
+    ()=>$('a').textContent='⚠️ انشر قواعد Firebase الجديدة وحدّث الصفحة.'));
+  stops.push(db.collection('settings').doc('xf_crm').onSnapshot(s=>{fields=s.data()?.xf||[];if(view=='list')draw()},()=>{}));
+});
+
+function login(){
+  $('a').innerHTML='<div class="c"><input id="e" type="email" placeholder="الإيميل"><input id="w" type="password" placeholder="كلمة المرور"><button class="p" id="go">دخول</button></div>';
+  $('go').onclick=()=>auth.signInWithEmailAndPassword($('e').value.trim(),$('w').value).catch(()=>alert('الإيميل أو كلمة المرور غلط'));
+}
+function show(v,x){view=v;cur=x?x.id:null;draw();scrollTo(0,0)}
+function draw(){view=='list'?home():view=='form'?form():one()}
+
+function home(){
+  const all=list.filter(x=>!x.del&&(!mine||x.owner==me.name));
+  const sum=(k,v)=>[...new Set(all.map(x=>x[k]||'غير محدد'))].map(n=>{const g=all.filter(x=>(x[k]||'غير محدد')==n);return `<div>${esc(n)}: ${g.length} عميل، اتعاقد ${g.filter(x=>x.stage=='تم التعاقد').length}</div>`}).join('');
+  $('a').innerHTML=`<button class="p" id="new">+ عميل جديد</button><button id="out">خروج</button>
+  <button id="mine" class="${mine?'p':''}">👤 شغلي بس</button>${admin()?'<button id="csv">⬇️ Excel</button>':''}
+  <div>${Object.entries(BOX).map(([k,[l,f]])=>`<button data-b="${k}" class="${box==k?'p':''}">${l} (${all.filter(x=>open(x)&&f(x)).length})</button>`).join('')}</div>
+  <details class="c"><summary>📊 تقارير</summary><b>حسب المصدر</b>${sum('source')}<b>حسب المسؤول</b>${sum('owner')}</details>
+  <div>${['',...STAGES].map(s=>`<button data-s="${s}" class="${filter==s?'p':''}">${s||'الكل'} (${s?all.filter(x=>x.stage==s).length:all.length})</button>`).join('')}</div>
+  <input id="q" placeholder="🔍 بحث بالاسم أو الموبايل" value="${esc(search)}"><div id="rows"></div>`;
+  const rows=()=>{
+    const l=all.filter(x=>(!filter||x.stage==filter)&&(!box||open(x)&&BOX[box][1](x))&&(x.name+' '+x.phone).includes(search)).sort((a,b)=>open(b)-open(a)||(a.next||'').localeCompare(b.next||''));
+    $('rows').innerHTML=l.map(x=>`<div class="c ${due(x)?'due':''}" data-id="${x.id}"><b>${esc(x.name)}</b> — ${esc(x.stage)}<br><small>${esc(x.phone)} • ${esc(x.service)}${x.next?' • المتابعة: '+esc(x.next):''}</small></div>`).join('')||'<div class="c">مفيش عملاء.</div>';
+    $('rows').querySelectorAll('[data-id]').forEach(e=>e.onclick=()=>show('one',list.find(x=>x.id==e.dataset.id)));
+  };
+  rows();
+  $('q').oninput=e=>{search=e.target.value.trim();rows()};
+  $('a').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{filter=b.dataset.s;home()});
+  $('a').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{box=box==b.dataset.b?'':b.dataset.b;home()});
+  $('mine').onclick=()=>{mine=!mine;home()};if($('csv'))$('csv').onclick=csv;
+  document.title=(all.filter(due).length?'('+all.filter(due).length+') ':'')+'GPS CRM';
+  $('new').onclick=()=>show('form');$('out').onclick=()=>auth.signOut();
+}
+
+function form(){
+  const x=list.find(y=>y.id==cur)||{stage:'جديد',owner:me.name,extra:{}};
+  const inp=(id,label,v,type='text')=>`<label>${esc(label)}<input id="${id}" type="${type}" value="${esc(v)}"></label>`;
+  $('a').innerHTML=`<button id="back">رجوع</button><div class="c">${BASE.map(([k,l])=>inp('f_'+k,l,x[k])).join('')}
+  <label>المرحلة<select id="f_stage">${STAGES.map(s=>`<option ${s==x.stage?'selected':''}>${s}</option>`).join('')}</select></label>
+  ${inp('f_next','ميعاد المتابعة الجاية',x.next,'date')}
+  ${fields.map((n,i)=>inp('x_'+i,n,x.extra?.[n])).join('')}
+  ${admin()?'<button id="addf">+ إضافة خانة</button>':''}<button class="p" id="save">حفظ</button></div>`;
+  $('back').onclick=()=>cur?show('one',x):show('list');
+  const read=()=>{
+    BASE.forEach(([k])=>x[k]=$('f_'+k).value.trim());x.stage=$('f_stage').value;x.next=$('f_next').value;
+    x.extra={...x.extra};fields.forEach((n,i)=>x.extra[n]=$('x_'+i).value.trim());
+  };
+  if($('addf'))$('addf').onclick=()=>{
+    const n=(prompt('اسم الخانة الجديدة')||'').trim();if(!n||fields.includes(n))return;
+    const typed=[...$('a').querySelectorAll('input,select')].map(e=>[e.id,e.value]);
+    fields=[...fields,n];db.collection('settings').doc('xf_crm').set({xf:fields}).catch(fail);
+    form();typed.forEach(([id,v])=>$(id).value=v);
+  };
+  $('save').onclick=()=>{
+    read();if(!x.name)return alert('اكتب اسم العميل');
+    if(x.phone&&list.some(y=>!y.del&&y.id!=x.id&&y.phone==x.phone)&&!confirm('الرقم ده متسجل قبل كده. تحفظ برضه؟'))return;
+    if(open(x)&&!x.next)x.next=plus(GAP[x.stage]??1);
+    if(!open(x))x.next='';
+    const isNew=!x.id;if(isNew){x.id=Date.now()*1000+Math.floor(Math.random()*1000);x.log=[];x.by=me.name;list.unshift(x)}
+    const {log,...data}=x;
+    db.collection('crm').doc(String(x.id)).set(isNew?x:data,{merge:true}).catch(fail);
+    show('one',x);toLegal(x);
+  };
+}
+
+function one(){
+  const x=list.find(y=>y.id==cur);if(!x)return show('list');
+  const rows=[...BASE,['stage','المرحلة'],['next','المتابعة الجاية']].map(([k,l])=>[l,x[k]]).concat(Object.entries(x.extra||{}));
+  const tel=String(x.phone||'').replace(/\D/g,'');
+  $('a').innerHTML=`<button id="back">رجوع</button><button class="p" id="edit">تعديل</button>${admin()?'<button id="del">حذف</button>':''}
+  <div class="c">${rows.filter(r=>r[1]).map(([l,v])=>`<div><small>${esc(l)}:</small> <b>${esc(v)}</b></div>`).join('')}
+  ${tel?`<a href="tel:${tel}"><button>📞 اتصال</button></a><a target="_blank" href="https://wa.me/${tel.replace(/^0/,'20')}"><button>💬 واتساب</button></a>`:''}</div>
+  <div class="c"><label>نوع التواصل<select id="t"><option>مكالمة</option><option>واتساب</option><option>زيارة</option><option>إيميل</option><option>ما ردش</option></select></label>
+  <label>المتابعة الجاية (سيبها فاضية وهتتحدد لوحدها)<input id="nx" type="date"></label>
+  <label>اللي حصل<textarea id="n" rows="3"></textarea></label><button class="p" id="add">تسجيل التواصل</button></div>
+  <h3>سجل التواصل</h3>${[...(x.log||[])].reverse().map(l=>`<div class="c"><small>${esc(l.type)} • ${esc(l.at)} • ${esc(l.by)}</small><div style="white-space:pre-wrap">${esc(l.text)}</div></div>`).join('')||'<div class="c">لسه مفيش.</div>'}`;
+  $('back').onclick=()=>show('list');$('edit').onclick=()=>show('form',x);
+  if($('del'))$('del').onclick=()=>{if(confirm('حذف العميل؟')){db.collection('crm').doc(String(x.id)).update({del:true}).catch(fail);x.del=true;show('list')}};
+  $('add').onclick=()=>{
+    const text=$('n').value.trim();const type=$('t').value;if(!text&&type!='ما ردش')return alert('اكتب اللي حصل');
+    const stage=x.stage=='جديد'&&type!='ما ردش'?'تم التواصل':x.stage;
+    const next=open(x)?$('nx').value||plus(type=='ما ردش'?1:GAP[stage]||2):'';
+    const up={stage,next,touched:Date.now()};Object.assign(x,up);
+    const entry={type,text:text||'ما ردش',at:new Date().toLocaleString('ar-EG'),by:me.name};
+    db.collection('crm').doc(String(x.id)).update({...up,log:firebase.firestore.FieldValue.arrayUnion(entry)}).catch(fail);
+    document.activeElement.blur();setTimeout(draw,300);
+  };
+}
+</script>
+</body>
+</html>
