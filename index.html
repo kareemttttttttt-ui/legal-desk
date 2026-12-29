@@ -411,13 +411,17 @@ return `<div class="c jr"><div class="jh"><b>${esc(j.by)}</b><small>${long(j.d)}
 const rows=()=>all().filter(j=>(!flt.m||j.d.startsWith(flt.m))&&(!flt.who||j.by==flt.who)).map(j=>({...j,entries:flt.q?j.entries.filter(x=>norm([j.by,x.sec,x.text,name(owner(x))].join(' ')).includes(norm(flt.q))):j.entries})).filter(j=>j.entries.length).sort((a,b)=>b.d.localeCompare(a.d));
 const arch=()=>rows().slice(0,100).map(journal).join('')||'<div class="c">مفيش يوميات.</div>';
 
-window.jrParse=()=>{const t=$('jr').value.trim();if(!t)return;draft=parse(t);if(!draft.length)alert('مفيش بنود. اكتب كل شغلانة في سطر');draw()};
+/* أعمال مكتبية: كل سطر بند لوحده من غير عميل */
+const OFFICE='أعمال مكتبية';
+const getOw=()=>{try{return localStorage.getItem('jrOw')||''}catch(e){return ''}};
+window.jrKeepOw=v=>{try{localStorage.setItem('jrOw',v)}catch(e){}};
+window.jrParse=()=>{const t=$('jr').value.trim(),ow=$('jrow').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!t&&!ow.length)return;draft=[...parse(t).filter(x=>!ow.length||x.sec!=OFFICE),...ow.map(text=>({sec:OFFICE,text,cid:'0',file:''}))];if(!draft.length)alert('مفيش بنود. اكتب كل شغلانة في سطر');draw()};
 window.jrSet=(i,k,v)=>{draft[i][k]=v;if(k=='cid')draw()};
 window.jrDrop=i=>{draft.splice(i,1);if(!draft.length)draft=null;draw()};
 window.jrDate=v=>{jd=v};
-window.jrOpen=id=>{const j=all().find(j=>j.id==id);if(!j)return;editId=id;jd=j.d;jrKeep(j.raw);draft=j.entries.map(x=>({...x}));draw();scrollTo(0,0)};
-window.jrCancel=()=>{draft=null;editId=null;jd='';jrKeep('');draw()};
-window.jrSave=()=>{if(!draft?.length)return;const text=get()||draft.map(x=>x.text).join('\n'),d=jd||day(0);
+window.jrOpen=id=>{const j=all().find(j=>j.id==id);if(!j)return;editId=id;jd=j.d;jrKeep(j.raw);jrKeepOw(j.entries.filter(x=>x.sec==OFFICE).map(x=>x.text).join('\n'));draft=j.entries.map(x=>({...x}));draw();scrollTo(0,0)};
+window.jrCancel=()=>{draft=null;editId=null;jd='';jrKeep('');jrKeepOw('');draw()};
+window.jrSave=()=>{if(!draft?.length)return;const text=get()||draft.filter(x=>x.sec!=OFFICE).map(x=>x.text).join('\n')||OFFICE+':\n'+draft.map(x=>x.text).join('\n'),d=jd||day(0);
 const entries=draft.map(x=>({sec:x.sec||'',text:x.text,cid:x.cid||'',file:x.file||'',money:x.money?1:0}));
 const old=editId&&R('daily').find(r=>r.id==editId),v=S.daily.f.map((f,i)=>i?'':text);
 if(old)Object.assign(old,{v,d,entries});else R('daily').push({v,by:window.ME?.name||'',d,entries});
@@ -458,7 +462,7 @@ if(client&&(typeof allowed!='function'||allowed('daily','view')))a.insertAdjacen
 if(k!='daily')return;
 a.querySelectorAll(`button[onclick="go('daily+')"],.c[onclick*="'daily'"],.e`).forEach(e=>e.remove());
 const who=[...new Set(all().map(j=>j.by))];
-a.querySelector('header').insertAdjacentHTML('afterend',`<h3>📝 ${editId?'تعديل اليومية':'يومية جديدة'}</h3><label>تاريخ اليومية<input type="date" value="${jd||day(0)}" onchange="jrDate(this.value)"></label><textarea id="jr" rows="10" placeholder="اكتب زي ما بتكتب على الواتساب، مثلاً:&#10;الهيئة الهندسية:&#10;1/ محمود مسلم ملف 64 تقديم تظلم&#10;2/ السؤال عن تحسين ملف 55&#10;مصاريف:&#10;12ج مترو" oninput="jrKeep(this.value)">${esc(get())}</textarea><button class="p" onclick="jrParse()">✨ تظبيط</button>`+(draft?review():''));
+a.querySelector('header').insertAdjacentHTML('afterend',`<h3>📝 ${editId?'تعديل اليومية':'يومية جديدة'}</h3><label>تاريخ اليومية<input type="date" value="${jd||day(0)}" onchange="jrDate(this.value)"></label><textarea id="jr" rows="10" placeholder="اكتب زي ما بتكتب على الواتساب، مثلاً:&#10;الهيئة الهندسية:&#10;1/ محمود مسلم ملف 64 تقديم تظلم&#10;2/ السؤال عن تحسين ملف 55&#10;مصاريف:&#10;12ج مترو" oninput="jrKeep(this.value)">${esc(get())}</textarea><label>🗂️ أعمال مكتبية<textarea id="jrow" rows="3" placeholder="اكتب الأعمال المكتبية، كل شغلانة في سطر" oninput="jrKeepOw(this.value)">${esc(getOw())}</textarea></label><button class="p" onclick="jrParse()">✨ تظبيط</button>`+(draft?review():''));
 a.insertAdjacentHTML('beforeend',`<h3>📚 يوميات الزملاء</h3><label>الشهر<input type="month" value="${flt.m}" onchange="jrFlt('m',this.value)"></label><label>الزميل<select onchange="jrFlt('who',this.value)"><option value="">الكل</option>${who.map(w=>`<option ${w==flt.who?'selected':''}>${esc(w)}</option>`).join('')}</select></label><input placeholder="بحث بعميل أو مكان" value="${esc(flt.q)}" oninput="jrFlt('q',this.value)"><div id="arch">${arch()}</div><button onclick="jrExcel()">تصدير Excel</button>`);
 if(window.ME?.role=='admin')a.insertAdjacentHTML('beforeend',`<h3>⭐ تقييم الشهر (ليك إنت بس)</h3><label>الشهر<input type="month" value="${em||day(0).slice(0,7)}" onchange="jrMonth(this.value)"></label><div id="eval">${evalBox()}</div><div class="c"><small>الدرجة: 40 للالتزام (نصها حضور ونصها كتابة اليومية، كل الأيام ما عدا الجمعة) + 40 للمهام المكتملة + 20 لعدد البنود مقارنة بأكتر زميل.</small></div><button onclick="jrPrintEval()">🖨️ طباعة التقييم</button>`)};
 })();

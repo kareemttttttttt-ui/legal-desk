@@ -1,4 +1,4 @@
-/* استيراد "الجدول المتداول" من خانة العملاء (المدير فقط). كل صف = ملف، والعميل المتكرر بيتسجل مرة واحدة. مابيمسحش ومابيكتبش فوق بيانات موجودة */
+/* استيراد شيت الأعمال من خانة العملاء (المدير فقط). الجدول المتداول هنا، وباقي الأوراق في master.js. كل صف = ملف، والعميل المتكرر بيتسجل مرة واحدة. مابيمسحش ومابيكتبش فوق بيانات موجودة */
 (()=>{
 const SHEET='الجدول المتداول';
 const text=v=>String(v??'').trim();
@@ -16,12 +16,13 @@ function parse(wb){
     const h=a.findIndex(r=>r.some(c=>text(c)=='اسم العميل')&&r.some(c=>text(c)=='رقم الملف'));
     if(h<0)continue;
     const head=a[h].map((c,i)=>text(c)||'خانة '+(i+1));
-    return a.slice(h+1).filter(r=>r.filter(c=>text(c)).length>=2).map(row=>{
+    const table=a.slice(h+1).filter(r=>r.filter(c=>text(c)).length>=2).map(row=>{
       const o={};head.forEach((t,i)=>{let key=t;while(key in o)key+=' 2';o[key]=text(row[i])});
       const vals=Object.entries(o).filter(([,v])=>v!=='');
       /* نفس بصمة الاستيراد القديم عشان السجلات اللي اتستوردت قبل كده ماتتكررش */
       return {o,k:SHEET+'|'+vals.map(e=>e[1]).join('|'),all:vals.map(([t,v])=>t+': '+v).join('\n')};
     });
+    return Object.assign(table,{wb});
   }
   throw Error('مش لاقي الجدول: لازم يكون فيه عمود "رقم الملف" وعمود "اسم العميل"');
 }
@@ -75,28 +76,32 @@ function run(rows){
   /* ملخص ملفات العميل الجديد في خانة الملاحظات */
   for(const c of touched)fill('clients',c,'ملاحظات',R('files').filter(f=>get('files',f,'العميل')==c.id)
     .map(f=>['ملف '+(f.fno||'—'),clean(get('files',f,'نوع الملف')),clean(get('files',f,'الجهة أو الحي')),get('files',f,'الحالة')].filter(Boolean).join(' — ')).join('\n'));
+  /* باقي أوراق الشيت (توكيلات، جلسات، مهام، حركة المستندات) */
+  const more=__master(rows.wb),clientsNow=more.add.clients;
+  res.clients+=clientsNow;res.files+=more.add.files;res.more=more.add;res.updated=more.updated;
+  res.bad=more.bad.filter(x=>!x.startsWith('ورقة ناقصة'));res.missing=more.bad.filter(x=>x.startsWith('ورقة ناقصة'));res.diff=[];
   res.noId=[...added].filter(c=>!get('clients',c,'الرقم القومي')).length;
   return res;
 }
 const list=(t,a)=>a.length?`<p>⚠️ ${t} (${a.length}): ${esc([...new Set(a)].join('، '))}</p>`:'';
-const report=p=>`<p>صفوف الجدول: <b>${p.rows}</b><br>عملاء جداد: <b>${p.clients}</b><br>ملفات جديدة: <b>${p.files}</b><br>موجود قبل كده: ${p.old}${p.fixed?'<br>ملفات هيتظبط تصنيفها: <b>'+p.fixed+'</b>':''}<br>عملاء من غير رقم قومي في الشيت: ${p.noId}</p>`
-  +(p.files?'<p>'+CATS.map(c=>c+': <b>'+(p.cats[c]||0)+'</b>').join('<br>')+'</p>':'')+list('متنوع (راجع تصنيفها)، أرقام الملفات',p.other)+list('صفوف من غير اسم عميل، أرقام ملفاتها',p.noName)+list('من غير حالة، أرقام الملفات',p.noStatus)+list('الرقم القومي محتاج مراجعة',p.badId)+list('متابعتها في البرنامج مختلفة عن الشيت وماتغيرتش',p.diff);
+const report=p=>`<p>صفوف الجدول: <b>${p.rows}</b><br>عملاء جداد: <b>${p.clients}</b><br>ملفات جديدة: <b>${p.files}</b><br>ملفات موجودة قبل كده: ${p.old}<br>توكيلات: <b>${p.more.poa}</b><br>جلسات: <b>${p.more.sessions}</b><br>مهام: <b>${p.more.tasks}</b><br>أصول مستندات: <b>${p.more.orig}</b>${p.updated?'<br>ملفات متابعتها هتتحدث: <b>'+p.updated+'</b>':''}${p.fixed?'<br>ملفات هيتظبط تصنيفها: <b>'+p.fixed+'</b>':''}<br>عملاء من غير رقم قومي في الشيت: ${p.noId}</p>`
+  +(p.files?'<p>'+CATS.map(c=>c+': <b>'+(p.cats[c]||0)+'</b>').join('<br>')+'</p>':'')+list('متنوع (راجع تصنيفها)، أرقام الملفات',p.other)+list('صفوف من غير اسم عميل، أرقام ملفاتها',p.noName)+list('من غير حالة، أرقام الملفات',p.noStatus)+list('الرقم القومي محتاج مراجعة',p.badId)+list('للمراجعة',p.bad)+list('أوراق مش موجودة في الملف',p.missing);
 let state=null;
 const prev=draw;
 draw=function(){
   prev();
   if(hist.at(-1)!='clients'||!window.ME||ME.role!='admin')return;
   const box=document.createElement('details');box.className='c';box.open=!!state;
-  box.innerHTML='<summary>📥 استيراد العملاء من إكسل</summary><label>اختار ملف الإكسل<input type="file" accept=".xlsx,.xls"></label><div></div>';
+  box.innerHTML='<summary>📥 استيراد شيت الأعمال</summary><label>اختار ملف الإكسل<input type="file" accept=".xlsx,.xls"></label><div></div>';
   const out=box.querySelector('div');
   const show=()=>{
     if(!state)return;
     if(state.error){out.textContent=state.error;return}
     const keep=JSON.stringify(DB);let p;try{p=run(state.rows)}finally{DB=JSON.parse(keep)}
-    out.innerHTML=report(p)+(p.files||p.clients||p.fixed?'<button class="p">حفظ في البرنامج</button>':'<p>مفيش حاجة جديدة تتضاف.</p>');
+    out.innerHTML=report(p)+(p.files||p.clients||p.fixed||p.updated||Object.values(p.more).some(Boolean)?'<button class="p">حفظ في البرنامج</button>':'<p>مفيش حاجة جديدة تتضاف.</p>');
     const b=out.querySelector('button');
     if(b)b.onclick=()=>{b.disabled=true;const r=run(state.rows);state=null;cloudSync();
-      const missing=CATS.filter(c=>!fileTypes().includes(c));if(missing.length)saveTypes([...fileTypes(),...missing]);draw();alert('اتبعت للحفظ: '+r.clients+' عميل و'+r.files+' ملف. سيب الصفحة مفتوحة لحد ما تظهر رسالة تم الحفظ.')};
+      const missing=CATS.filter(c=>!fileTypes().includes(c));if(missing.length)saveTypes([...fileTypes(),...missing]);draw();alert('اتبعت للحفظ: '+r.clients+' عميل و'+r.files+' ملف وباقي بيانات الشيت. سيب الصفحة مفتوحة لحد ما تظهر رسالة تم الحفظ.')};
   };
   box.querySelector('input').onchange=async e=>{
     try{state={rows:parse(XLSX.read(await e.target.files[0].arrayBuffer(),{type:'array'}))}}
@@ -106,6 +111,14 @@ draw=function(){
   const h=$('a').querySelector(':scope>header');h?h.after(box):$('a').prepend(box);show();
 };
 window.__cimp={parse,run};
+/* حساب العميل: نخفي أدوات حسابات المكتب كلها */
+const beforeAcc=draw;
+draw=function(){
+  beforeAcc();
+  if(hist.at(-1)!='money'||!client)return;
+  for(const e of [...$('a').querySelectorAll('button,.c')])
+    if(/مصروفات الملفات|مصروفات المكتب|عهدة الموظفين|استيراد مصروفات|حركة المكتب/.test(e.textContent)&&(e.tagName=='BUTTON'||e.querySelector('input[type=file]')||e.textContent.trim().startsWith('💼 حركة المكتب')))e.remove();
+};
 /* فلتر التصنيف في خانة الملفات */
 let pick='';
 const before_=draw;
